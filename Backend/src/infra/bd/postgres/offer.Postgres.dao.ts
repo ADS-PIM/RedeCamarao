@@ -122,12 +122,12 @@ export class OfferDAOPostgres implements OfferDAOInterface {
         // Check ownership and merged ranges again atomically, in case another PATCH ran.
         const result = await connection.query(
             `UPDATE offers SET ${fields.join(', ')} WHERE id = $${values.length + 1} AND "userId" = $${values.length + 2}
-                AND NOT (admin_disabled AND $${values.length + 7}::boolean)
+                AND NOT admin_disabled
                 AND (NOT (${requiresOpenPeriod}) OR COALESCE($${values.length + 6}::date, end_availability_date) >= ${offerAvailabilityDate})
                 AND COALESCE($${values.length + 3}::numeric, min_quantity) <= COALESCE($${values.length + 4}::numeric, max_quantity)
                 AND COALESCE($${values.length + 5}::date, start_availability_date) <= COALESCE($${values.length + 6}::date, end_availability_date)`,
             [...values, id, userId, data.minimumQuantity ?? null, data.maximumQuantity ?? null,
-                data.startDate ?? null, data.endDate ?? null, data.status === 'ACTIVE']
+                data.startDate ?? null, data.endDate ?? null]
         );
         return (result.rowCount ?? 0) > 0;
     }
@@ -136,7 +136,7 @@ export class OfferDAOPostgres implements OfferDAOInterface {
         // Capture URLs in the same snapshot before the FK cascades to the photos.
         const result = await connection.query(
             `WITH images AS MATERIALIZED (SELECT "imageUrl" FROM "offerPhotos" WHERE "offerId" = $1),
-                deleted AS (DELETE FROM offers WHERE id = $1 AND "userId" = $2 RETURNING id)
+                deleted AS (DELETE FROM offers WHERE id = $1 AND "userId" = $2 AND NOT admin_disabled RETURNING id)
              SELECT deleted.id, ARRAY(SELECT "imageUrl" FROM images) AS images FROM deleted`, [id, userId]
         );
         await imageStorage.removeUnused((result.rows ?? []).flatMap(row => row.images ?? []));

@@ -4,10 +4,11 @@ import { connection } from '../../../util/connection';
 import { ApplicationError } from '../../../application/errors/ApplicationError';
 import { decodeEditorImage } from '../../../application/dto/offerDTO/OfferEditorDTO';
 import type { EditorPhoto, OfferEditorData } from '../../../application/dto/offerDTO/OfferEditorDTO';
+import { assertCanManageOffer } from '../../../application/usecase/offer/offerManagement';
 import { imageStorage } from '../../../service/imageStorage';
 
 export class OfferEditorDAOPostgres {
-    async save(id: string, userId: string, data: OfferEditorData, photos: EditorPhoto[], creating = false) {
+    async save(id: string, userId: string, data: OfferEditorData, photos: EditorPhoto[], creating = false, sourceOfferId?: string) {
         const db = await connection.connect();
         const uploadedIds: string[] = [];
         const removedUrls: string[] = [];
@@ -17,11 +18,12 @@ export class OfferEditorDAOPostgres {
             if (creating) {
                 const { rows: users } = await db.query<QueryResultRow>('SELECT user_type, account_status FROM users WHERE id = $1 FOR UPDATE', [userId]);
                 if (!users.length || users[0].user_type !== 'PRODUCER' || users[0].account_status !== 'ACTIVE') throw new ApplicationError('FORBIDDEN', 'Somente produtores podem cadastrar ofertas');
-            } else {
-                const { rows: owners } = await db.query<QueryResultRow>('SELECT "userId", admin_disabled FROM offers WHERE id = $1 FOR UPDATE', [id]);
+            }
+            const managedId = creating ? sourceOfferId : id;
+            if (managedId) {
+                const { rows: owners } = await db.query<{ userId: string; admin_disabled: boolean }>('SELECT "userId", admin_disabled FROM offers WHERE id = $1 FOR UPDATE', [managedId]);
                 if (!owners.length) throw new ApplicationError('OFFER_NOT_FOUND', 'Oferta não encontrada');
-                if (owners[0].admin_disabled && data.status === 'ACTIVE') throw new ApplicationError('FORBIDDEN', 'Somente a administração pode reativar esta oferta.');
-                if (owners[0].userId !== userId) throw new ApplicationError('FORBIDDEN', 'Acesso negado');
+                assertCanManageOffer({ userId: owners[0].userId, adminDisabled: owners[0].admin_disabled }, userId);
             }
             const existing: QueryResultRow[] = creating ? [] : (await db.query<QueryResultRow>('SELECT id, "imageUrl" FROM "offerPhotos" WHERE "offerId" = $1', [id])).rows;
             for (const photo of photos) {

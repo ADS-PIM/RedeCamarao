@@ -6,10 +6,11 @@ import { imageStorage } from '../../../service/imageStorage';
 
 export class OfferPhotoDAOPostgres implements OfferPhotoDAOInterface {
     public async create(photo: OfferPhoto, userId: string): Promise<boolean> {
-        // Verify ownership in the write as well, in case the offer changed after the read.
+        // Keep the offer unlocked for reads, but serialize photo writes with moderation.
         const result = await connection.query(
             `INSERT INTO "offerPhotos" (id, "offerId", "imageUrl", description)
-            SELECT $1, offers.id, $2, $3 FROM offers WHERE offers.id = $4 AND offers."userId" = $5`,
+            SELECT $1, offers.id, $2, $3 FROM offers
+            WHERE offers.id = $4 AND offers."userId" = $5 AND NOT admin_disabled FOR SHARE`,
             [photo.id, photo.imageUrl, photo.description, photo.offerId, userId]
         );
         return (result.rowCount ?? 0) > 0;
@@ -42,10 +43,13 @@ export class OfferPhotoDAOPostgres implements OfferPhotoDAOInterface {
         if (fields.length === 0) return false;
 
         const result = await connection.query(
-            `UPDATE "offerPhotos" AS photo SET ${fields.join(', ')} FROM offers, "offerPhotos" AS previous
-            WHERE previous.id = photo.id AND offers.id = photo."offerId"
-                AND photo.id = $${values.length + 1} AND photo."offerId" = $${values.length + 2}
-                AND offers."userId" = $${values.length + 3} RETURNING previous."imageUrl"`,
+            `WITH editable_offer AS MATERIALIZED (
+                SELECT id FROM offers WHERE id = $${values.length + 2}
+                AND "userId" = $${values.length + 3} AND NOT admin_disabled FOR SHARE
+            )
+            UPDATE "offerPhotos" AS photo SET ${fields.join(', ')} FROM editable_offer, "offerPhotos" AS previous
+            WHERE previous.id = photo.id AND editable_offer.id = photo."offerId"
+                AND photo.id = $${values.length + 1} RETURNING previous."imageUrl"`,
             [...values, id, offerId, userId]
         );
         if (data.imageUrl !== undefined) await imageStorage.removeUnused((result.rows ?? []).map(row => row.imageUrl));
@@ -54,8 +58,11 @@ export class OfferPhotoDAOPostgres implements OfferPhotoDAOInterface {
 
     public async delete(id: string, offerId: string, userId: string): Promise<boolean> {
         const result = await connection.query(
-            `DELETE FROM "offerPhotos" AS photo USING offers
-            WHERE offers.id = photo."offerId" AND photo.id = $1 AND photo."offerId" = $2 AND offers."userId" = $3
+            `WITH editable_offer AS MATERIALIZED (
+                SELECT id FROM offers WHERE id = $2 AND "userId" = $3 AND NOT admin_disabled FOR SHARE
+            )
+            DELETE FROM "offerPhotos" AS photo USING editable_offer
+            WHERE editable_offer.id = photo."offerId" AND photo.id = $1
             RETURNING photo."imageUrl"`,
             [id, offerId, userId]
         );

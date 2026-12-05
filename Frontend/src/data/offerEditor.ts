@@ -50,11 +50,12 @@ export function editOfferIdFromPath(pathname: string) {
 }
 export function initialEditorValues(offer: ManagedOffer): OfferEditorValues {
   const location = producerLocation(offer.location)
+  const state = managedOfferState(offer)
   const number = (value: number) => String(value).replace('.', ',')
   return { title: offer.title, description: offer.description, type: offer.type ?? '', size: offer.size,
     priceUnit: 'kg', weightUnit: 'kg', minimumQuantityUnit: 'kg', maximumQuantityUnit: 'kg',
     price: offer.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), weight: number(offer.weight), minimumQuantity: number(offer.minimumQuantity), maximumQuantity: number(offer.maximumQuantity),
-    city: location.city, state: location.state ?? '', startDate: offer.startDate.slice(0, 10), endDate: offer.endDate.slice(0, 10), available: canPauseOffer(managedOfferState(offer)) }
+    city: location.city, state: location.state ?? '', startDate: offer.startDate.slice(0, 10), endDate: offer.endDate.slice(0, 10), available: canPauseOffer(state) || state === 'EXPIRED' }
 }
 export function changeEditorUnit(values: OfferEditorValues, field: MeasuredField, unit: WeightUnit): OfferEditorValues {
   const key: UnitField = `${field}Unit`

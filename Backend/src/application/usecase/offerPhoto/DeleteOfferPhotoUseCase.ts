@@ -2,6 +2,7 @@ import { OfferDAOInterface } from '../../../domain/interfaces/offer/OfferDAOInte
 import { OfferPhotoDAOInterface } from '../../../domain/interfaces/offerPhoto/OfferPhotoDAOInterface';
 import { ApplicationError } from '../../errors/ApplicationError';
 import { UseCase } from '../useCase';
+import { assertCanManageOffer } from '../offer/offerManagement';
 
 type DeleteOfferPhotoInput = { id: string; userId: string };
 
@@ -17,7 +18,7 @@ export class DeleteOfferPhoto implements UseCase<DeleteOfferPhotoInput, void> {
 
         const offer = await this.offerDAO.searchById(photo.offerId);
         if (!offer) throw new ApplicationError('OFFER_NOT_FOUND', 'Oferta não encontrada');
-        if (offer.userId !== userId) throw new ApplicationError('FORBIDDEN', 'Acesso negado');
+        assertCanManageOffer(offer, userId);
 
         if (!(await this.offerPhotoDAO.delete(id, photo.offerId, userId))) {
             throw new ApplicationError('OFFER_PHOTO_WRITE_CONFLICT', 'Foto ou oferta alterada durante a exclusão; recarregue e tente novamente');

@@ -11,7 +11,6 @@ import { localDateString } from '../data/account'
 import { unitOptions } from '../data/offerUnits'
 import type { MeasuredField, WeightUnit } from '../data/offerUnits'
 import type { EditorPhoto, OfferEditorValues } from '../data/offerEditor'
-import type { ManagedOffer } from '../services/account'
 import { createOfferWithPhotos, fetchMyOffers, fetchMyProfile, fetchEditorPhotos, saveEditedOffer } from '../services/account'
 import type { UserSession } from '../services/auth'
 import { useAuthenticatedAction } from '../hooks/useAuthenticatedAction'
@@ -43,20 +42,19 @@ async function readOfferPhoto(file: File): Promise<EditorPhoto> {
   return { key: crypto.randomUUID(), data, imageUrl: data, description: '' }
 }
 
-export function OfferEditorPage({ offerId, session, restoring, onSessionChange, onProfileLoad, onCreated }: {
-  offerId?: string; session: UserSession | null; restoring: boolean;
+export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSessionChange, onProfileLoad, onCreated }: {
+  offerId?: string; duplicateOf?: string | null; session: UserSession | null; restoring: boolean;
   onSessionChange: (session: UserSession | null) => void; onProfileLoad: (name: string, profilePicture: string | null, location: string | null) => void
   onCreated: (href: string, options: { replace: boolean }) => void
 }) {
   const [values, setValues] = useState<OfferEditorValues | null>(null)
-  const [original, setOriginal] = useState<ManagedOffer | null>(null)
   const [photos, setPhotos] = useState<EditorPhoto[]>([])
   const [pendingPhotos, setPendingPhotos] = useState<EditorPhoto[]>([])
   const [editingPhoto, setEditingPhoto] = useState<EditorPhoto | null>(null)
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [missing, setMissing] = useState(false)
+  const [offerUnavailable, setOfferUnavailable] = useState<'missing' | 'disabled' | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [errors, setErrors] = useState<ReturnType<typeof validateEditor>>({})
   const [feedback, setFeedback] = useState('')
@@ -80,30 +78,34 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
     if (restoring || !userId || userType !== 'PRODUCER') return
     let active = true
     Promise.resolve().then(async () => {
-      setLoading(true); setLoadError(''); setMissing(false)
+      setLoading(true); setLoadError(''); setOfferUnavailable(null)
       const profile = await action(fetchMyProfile)
       if (!active) return
       setName(profile.name); onProfileLoad(profile.name, profile.profilePicture ?? null, profile.location)
-      if (!offerId) {
-        const duplicateId = new URLSearchParams(window.location.search).get('duplicar')
-        const source = duplicateId ? (await action(token => fetchMyOffers(token, userId))).find(item => item.id === duplicateId) : null
-        if (!active) return
-        setValues(source ? { ...initialEditorValues(source), title: `${source.title} — cópia`.slice(0, 255), startDate: blankEditorValues().startDate, endDate: blankEditorValues().endDate, available: false } : blankEditorValues(profile.location))
+      const defaults = blankEditorValues(profile.location)
+      const sourceId = offerId ?? duplicateOf
+      if (sourceId == null) {
+        setValues(defaults)
         setPhotos([]); setDirty(false); return
       }
       const offers = await action(token => fetchMyOffers(token, userId))
-      const offer = offers.find(item => item.id === offerId)
       if (!active) return
-      if (!offer) { setMissing(true); return }
+      const offer = offers.find(item => item.id === sourceId)
+      if (!offer) { setOfferUnavailable('missing'); return }
+      if (offer.adminDisabled) { setOfferUnavailable('disabled'); return }
+      const initialValues = initialEditorValues(offer)
+      if (!offerId) {
+        setValues({ ...initialValues, title: `${offer.title} — cópia`.slice(0, 255), startDate: defaults.startDate, endDate: defaults.endDate, available: false })
+        setPhotos([]); setDirty(false); return
+      }
       const currentPhotos = await action(token => fetchEditorPhotos(token, offerId))
       if (active) {
-        setOriginal(offer); setValues(initialEditorValues(offer)); setPhotos(currentPhotos)
-        setName(profile.name); onProfileLoad(profile.name, profile.profilePicture ?? null, profile.location); setDirty(false)
+        setValues(initialValues); setPhotos(currentPhotos); setDirty(false)
       }
     }).catch(error => { if (active) setLoadError(error instanceof Error ? error.message : 'Não foi possível carregar esta oferta.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [offerId, userId, userType, restoring, attempt, action, onProfileLoad])
+  }, [offerId, duplicateOf, userId, userType, restoring, attempt, action, onProfileLoad])
 
   useEffect(() => {
     if (success) saveSuccess.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
@@ -173,7 +175,7 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
     try {
       const payload = editorPayload(values, photos, publish)
       if (!offerId) {
-        await action(token => createOfferWithPhotos(token, payload))
+        await action(token => createOfferWithPhotos(token, { ...payload, ...(duplicateOf ? { sourceOfferId: duplicateOf } : {}) }))
         setDirty(false)
         onCreated(`${myOffersHref}?criada=${offerSaveResult(values, publish)}#${offerSavedAnchor}`, { replace: true })
         return
@@ -188,13 +190,13 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
     finally { setSaving(false); pending.current = false }
   }
 
-  const blocked = restoring || !session || session.userType !== 'PRODUCER' || loading || loadError || missing || !values || (offerId && !original)
+  const blocked = restoring || !session || session.userType !== 'PRODUCER' || loading || loadError || offerUnavailable || !values
   if (blocked) return <main id="main-content" className="offer-editor-main"><section className="container editor-state" role={loadError ? 'alert' : 'status'}>
     <Icon name={restoring || (session?.userType === 'PRODUCER' && loading) ? 'waves' : 'info'} />
-    <h1>{restoring ? 'Carregando sua conta...' : !session ? 'Entre para gerenciar suas ofertas' : session.userType !== 'PRODUCER' ? 'Área exclusiva do produtor' : loading ? 'Carregando formulário...' : loadError ? 'Não foi possível carregar a oferta' : 'Oferta não encontrada'}</h1>
-    <p>{loadError || (missing ? 'Esta oferta não pertence à sua conta ou foi removida.' : 'Gerencie as ofertas da sua própria fazenda com sua conta de produtor.')}</p>
+    <h1>{restoring ? 'Carregando sua conta...' : !session ? 'Entre para gerenciar suas ofertas' : session.userType !== 'PRODUCER' ? 'Área exclusiva do produtor' : loading ? 'Carregando formulário...' : loadError ? 'Não foi possível carregar a oferta' : offerUnavailable === 'disabled' ? 'Oferta desativada pela administração' : 'Oferta não encontrada'}</h1>
+    <p>{loadError || (offerUnavailable === 'disabled' ? 'Somente a administração pode gerenciar esta oferta enquanto ela estiver desativada.' : offerUnavailable === 'missing' ? 'Esta oferta não pertence à sua conta ou foi removida.' : 'Gerencie as ofertas da sua própria fazenda com sua conta de produtor.')}</p>
     {loadError && <button type="button" className="button button-secondary" onClick={() => setAttempt(current => current + 1)}>Tentar novamente</button>}
-    {!session && !restoring ? <a className="button button-primary" href="/entrar">Entrar</a> : !loading && <a className="button button-secondary" href="/painel">Acessar painel</a>}
+    {!session && !restoring ? <a className="button button-primary" href="/entrar">Entrar</a> : offerUnavailable ? <a className="button button-secondary" href={myOffersHref}>Voltar às minhas ofertas</a> : !loading && <a className="button button-secondary" href="/painel">Acessar painel</a>}
   </section></main>
 
   const checks = [
@@ -210,8 +212,7 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
   const today = localDateString()
   const publishAction = values.startDate > today ? 'agendar' : 'publicar'
   const submitLabel = saving ? 'Salvando...' : values.available ? `${offerId ? 'Salvar' : 'Cadastrar'} e ${publishAction}` : 'Salvar como pausada'
-  const publicationHint = original?.adminDisabled ? 'Oferta desativada pela administração. Você pode corrigir os dados e salvar.'
-    : values.endDate && values.endDate < today ? 'O período informado já terminou. Atualize as datas para publicar a oferta.'
+  const publicationHint = values.endDate && values.endDate < today ? 'O período informado já terminou. Atualize as datas para publicar a oferta.'
     : values.available && values.startDate > today ? 'A oferta aparecerá no marketplace a partir da data inicial.'
     : 'Desmarque para salvar como pausada.'
   const field = (key: keyof Omit<OfferEditorValues, 'available' | 'state' | 'description' | 'type' | 'size'>, label: string, type = 'text', hint?: string) => <FormField id={`editor-${key}`} label={label} type={type} required value={values[key]} onChange={value => change(key, value)} error={errors[key]} hint={hint} disabled={busy} maxLength={type === 'date' ? undefined : key === 'city' ? 200 : key === 'title' ? 255 : 20} inputMode={['price', 'weight', 'minimumQuantity', 'maximumQuantity'].includes(key) ? 'decimal' : undefined} />
@@ -270,7 +271,7 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
         </div></section>
         <section className="editor-panel" aria-labelledby="editor-price-title"><h2 id="editor-price-title">Preço e quantidade</h2><div className="editor-fields editor-price-fields">{measuredField('price', 'Preço')}{measuredField('weight', 'Quantidade disponível')}{measuredField('minimumQuantity', 'Quantidade mínima')}{measuredField('maximumQuantity', 'Quantidade máxima')}</div>
           <div className="editor-fields">{field('city', 'Cidade')}{select('state', 'Estado', brazilianStates.map(state => ({ value: state.code, label: `${state.name} (${state.code})` })))}{field('startDate', 'Disponível a partir de', 'date')}{field('endDate', 'Disponível até', 'date', 'Após esta data, a oferta deixa de aparecer no marketplace.')}</div>
-          <label className="editor-available"><input type="checkbox" checked={values.available} disabled={busy || original?.adminDisabled} onChange={event => change('available', event.target.checked)} /><span><strong>Publicar durante o período informado</strong><small>{publicationHint}</small></span></label>
+          <label className="editor-available"><input type="checkbox" checked={values.available} disabled={busy} onChange={event => change('available', event.target.checked)} /><span><strong>Publicar durante o período informado</strong><small>{publicationHint}</small></span></label>
         </section>
         <div>
           <div className="editor-bottom-actions">

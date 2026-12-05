@@ -54,6 +54,7 @@ function App() {
   const isAdminArea = pathname === '/admin' || pathname.startsWith('/admin/')
   const editingOfferId = editOfferIdFromPath(pathname)
   const isNewOffer = ['/painel/ofertas/nova', '/painel/ofertas/nova/'].includes(pathname)
+  const duplicateOfferId = isNewOffer ? new URLSearchParams(window.location.search).get('duplicar') : null
   const isMyOffers = ['/painel/ofertas', '/painel/ofertas/'].includes(pathname)
   const isOfferManagement = isMyOffers || isNewOffer || Boolean(editingOfferId)
   const producerSection = isAccount ? 'dashboard' : isOfferManagement ? 'offers' : producerId && producerId === session?.userId ? 'profile' : null
@@ -124,7 +125,7 @@ function App() {
             <button type="button" className="button button-primary" onClick={retrySession}>Tentar novamente</button>
           </section>
         </main>
-      ) : editingOfferId || isNewOffer ? <OfferEditorPage key={`${session?.userId ?? 'anonymous'}:${editingOfferId ?? 'new'}`} offerId={editingOfferId ?? undefined} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} onCreated={navigate} /> : isMyOffers ? <MyOffersPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : <>
+      ) : editingOfferId || isNewOffer ? <OfferEditorPage key={`${session?.userId ?? 'anonymous'}:${editingOfferId ?? `new:${duplicateOfferId ?? ''}`}`} offerId={editingOfferId ?? undefined} duplicateOf={duplicateOfferId} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} onCreated={navigate} /> : isMyOffers ? <MyOffersPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : <>
       {isAdminArea ? (
         session?.userType === 'ADMIN' && !restoring ? <Suspense fallback={<main id="main-content" className="container account-status" role="status">Carregando área administrativa…</main>}><AdminPage key={session.userId + pathname + window.location.search} pathname={pathname} auth={withSession} session={session}
           onNameSaved={name => setSession(current => current?.userType === 'ADMIN' && current.userId === session.userId ? { ...current, name } : current)} /></Suspense> :

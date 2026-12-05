@@ -11,8 +11,9 @@ export async function saveOfferEditor(req: UserAuthRequest, res: Response) {
         const id = creating ? randomUUID() : req.params.id;
         if (typeof id !== 'string' || !/^[a-z0-9_-]{1,36}$/i.test(id)) return res.status(400).json({ error: 'ID inválido' });
         if (!req.user?.userId) return res.status(401).json({ error: 'Não autorizado' });
-        const { offer, photos } = parseOfferEditor(req.body);
-        const savedPhotos = await new OfferEditorDAOPostgres().save(id, req.user.userId, offer, photos, creating);
+        const { offer, photos, sourceOfferId } = parseOfferEditor(req.body);
+        if (!creating && sourceOfferId) return res.status(400).json({ error: 'Use o cadastro para duplicar uma oferta.' });
+        const savedPhotos = await new OfferEditorDAOPostgres().save(id, req.user.userId, offer, photos, creating, sourceOfferId);
         return res.status(creating ? 201 : 200).json({ message: 'Oferta e fotos salvas com sucesso', id, photos: savedPhotos });
     } catch (error) {
         const response = applicationErrorResponse(error, res);

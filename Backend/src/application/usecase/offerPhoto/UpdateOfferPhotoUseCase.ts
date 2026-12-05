@@ -3,6 +3,7 @@ import { OfferPhotoDAOInterface, OfferPhotoUpdateData } from '../../../domain/in
 import { ApplicationError } from '../../errors/ApplicationError';
 import { UseCase } from '../useCase';
 import { managedImageId } from '../../../service/imageStorage';
+import { assertCanManageOffer } from '../offer/offerManagement';
 
 type UpdateOfferPhotoInput = { id: string; userId: string; data: OfferPhotoUpdateData };
 
@@ -18,7 +19,7 @@ export class UpdateOfferPhoto implements UseCase<UpdateOfferPhotoInput, void> {
 
         const offer = await this.offerDAO.searchById(photo.offerId);
         if (!offer) throw new ApplicationError('OFFER_NOT_FOUND', 'Oferta não encontrada');
-        if (offer.userId !== userId) throw new ApplicationError('FORBIDDEN', 'Acesso negado');
+        assertCanManageOffer(offer, userId);
         if (data.imageUrl !== undefined && !managedImageId(data.imageUrl)) throw new ApplicationError('INVALID_DATA', 'Envie a foto pelo upload da plataforma para armazená-la no Cloudinary.');
 
         if (!(await this.offerPhotoDAO.update(id, photo.offerId, userId, data))) {

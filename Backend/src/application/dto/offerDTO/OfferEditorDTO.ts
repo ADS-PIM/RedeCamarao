@@ -9,10 +9,13 @@ export type OfferEditorData = {
 };
 const invalid = (message: string): never => { throw new ApplicationError('INVALID_DATA', message); };
 
-export function parseOfferEditor(body: unknown): { offer: OfferEditorData; photos: EditorPhoto[] } {
+export function parseOfferEditor(body: unknown): { offer: OfferEditorData; photos: EditorPhoto[]; sourceOfferId?: string } {
     if (!body || typeof body !== 'object') return invalid('Dados da oferta inválidos');
-    const { offer, photos } = body as { offer: OfferEditorData; photos: EditorPhoto[] };
+    const { offer, photos, sourceOfferId } = body as { offer: OfferEditorData; photos: EditorPhoto[]; sourceOfferId?: unknown };
     if (!offer || typeof offer !== 'object' || !Array.isArray(photos) || photos.length > 5) return invalid('Adicione no máximo 5 fotos');
+    if (sourceOfferId !== undefined && (typeof sourceOfferId !== 'string' || !/^[a-z0-9_-]{1,36}$/i.test(sourceOfferId))) {
+        return invalid('Oferta de origem inválida');
+    }
     const limits = { title: 255, description: 1000, type: 255, size: 255, location: 255 } as const;
     const data = {} as OfferEditorData;
     for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
@@ -45,7 +48,7 @@ export function parseOfferEditor(body: unknown): { offer: OfferEditorData; photo
         decodeEditorImage(photo.data);
         return { data: photo.data, description: photo.description };
     });
-    return { offer: data, photos: parsed };
+    return { offer: data, photos: parsed, ...(sourceOfferId ? { sourceOfferId } : {}) };
 }
 
 export function decodeEditorImage(data: string) {

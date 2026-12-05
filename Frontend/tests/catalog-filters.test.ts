@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { canPauseOffer, isPublishedOffer, localDateString, managedOfferState, selectManagedOffers } from '../src/data/account.ts'
 import type { ManagedOffer } from '../src/services/account.ts'
 import { filterOffers, type Offer } from '../src/data/marketplace.ts'
+import { editorPayload, initialEditorValues, offerSaveResult, validateEditor } from '../src/data/offerEditor.ts'
 import { emptyProductFilters, filterProductOffers } from '../src/data/products.ts'
 
 const gray: Offer = {
@@ -59,4 +60,18 @@ test('a aba e as ações refletem a disponibilidade de ofertas antigas, agendada
   assert.deepEqual(selectManagedOffers(offers, '', 'DRAFT', 'recent', today), [draft])
   assert.deepEqual(offers.filter(offer => canPauseOffer(managedOfferState(offer, today))), [active, scheduled])
   assert.deepEqual(offers.filter(offer => isPublishedOffer(offer, today)), [active])
+})
+
+test('a edição de uma oferta expirada permite publicar diretamente após renovar o período', () => {
+  const active: ManagedOffer = { ...gray, status: 'ACTIVE', createdAt: localDateString(-7), startDate: localDateString(-7), endDate: localDateString(-1) }
+  const values = initialEditorValues(active)
+  assert.equal(values.available, true)
+  assert.ok(validateEditor(values).endDate)
+
+  const renewed = { ...values, endDate: localDateString(7) }
+  assert.deepEqual(validateEditor(renewed), {})
+  assert.equal(editorPayload(renewed, [], renewed.available).offer.status, 'ACTIVE')
+  assert.equal(offerSaveResult(renewed, renewed.available), 'published')
+  assert.equal(initialEditorValues({ ...active, status: 'INACTIVE', endDate: renewed.endDate }).available, false)
+  assert.equal(initialEditorValues({ ...active, adminDisabled: true }).available, false)
 })

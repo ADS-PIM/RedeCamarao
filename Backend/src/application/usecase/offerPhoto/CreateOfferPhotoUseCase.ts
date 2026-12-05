@@ -6,6 +6,7 @@ import { OfferPhotoSearchDTO } from '../../dto/offerPhotoDTO/OfferPhotoSearchDTO
 import { ApplicationError } from '../../errors/ApplicationError';
 import { UseCase } from '../useCase';
 import { managedImageId } from '../../../service/imageStorage';
+import { assertCanManageOffer } from '../offer/offerManagement';
 
 type CreateOfferPhotoInput = { userId: string; data: OfferPhotoCreateDTO };
 
@@ -18,7 +19,7 @@ export class CreateOfferPhoto implements UseCase<CreateOfferPhotoInput, OfferPho
     public async execute({ userId, data }: CreateOfferPhotoInput): Promise<OfferPhotoSearchDTO> {
         const offer = await this.offerDAO.searchById(data.offerId);
         if (!offer) throw new ApplicationError('OFFER_NOT_FOUND', 'Oferta não encontrada');
-        if (offer.userId !== userId) throw new ApplicationError('FORBIDDEN', 'Acesso negado');
+        assertCanManageOffer(offer, userId);
         if (!managedImageId(data.imageUrl)) throw new ApplicationError('INVALID_DATA', 'Envie a foto pelo upload da plataforma para armazená-la no Cloudinary.');
 
         const photo = OfferPhoto.construct(data);

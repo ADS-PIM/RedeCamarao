@@ -149,7 +149,7 @@ export async function saveEditedOffer(token: string, id: string, data: ReturnTyp
   return readEditorPhotos(saved?.photos)
 }
 
-export async function createOfferWithPhotos(token: string, data: ReturnType<typeof editorPayload>, baseUrl = apiBaseUrl): Promise<{ id: string; photos: EditorPhoto[] }> {
+export async function createOfferWithPhotos(token: string, data: ReturnType<typeof editorPayload> & { sourceOfferId?: string }, baseUrl = apiBaseUrl): Promise<{ id: string; photos: EditorPhoto[] }> {
   const response = await request('/offer/editor', token, 'POST', data, baseUrl, 90000)
   if (!response.ok) {
     if (response.status === 413) throw new Error('Use até 5 fotos de 10 MB cada.')
