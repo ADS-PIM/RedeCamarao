@@ -55,7 +55,7 @@ export function ProductsPage() {
   }
 
   if (query) chips.push({ id: 'query', label: `Busca: ${query}`, remove: () => { setQuery(''); setInput(''); setPage(1) } })
-  if (filters.location) chips.push({ id: 'location', label: filters.location, remove: () => removeApplied('location') })
+  if (filters.city) chips.push({ id: 'city', label: filters.city, remove: () => removeApplied('city') })
   shrimpTypeOptions.filter(option => filters.types.includes(option.id)).forEach(option => chips.push({ id: option.id, label: option.label, remove: () => removeApplied('types', option.id) }))
   for (const field of ['minQuantity', 'maxQuantity'] as const) {
     if (filters[field]) chips.push({ id: field, label: `${field === 'minQuantity' ? 'Lote a partir de' : 'Lote até'} ${filters[field]} ${filters.quantityUnit}`, remove: () => removeApplied(field) })
@@ -77,7 +77,7 @@ export function ProductsPage() {
     setDraft(next)
     setPriceError(priceError)
 
-    const nextApplied = { ...next, location: next.location.trim() }
+    const nextApplied = { ...next, city: next.city.trim() }
     if (priceError) {
       nextApplied.minPrice = filters.minPrice
       nextApplied.maxPrice = filters.maxPrice

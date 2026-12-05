@@ -1,7 +1,7 @@
 import { ApplicationError } from '../../../application/errors/ApplicationError';
 import { connection } from '../../../util/connection';
 import { OfferDAOInterface, OfferUpdateData, MarketplaceList, MarketplaceRegion } from '../../../domain/interfaces/offer/OfferDAOInterface';
-import { publicOfferCondition } from './offerPopularity';
+import { expirableOfferStatuses, offerAvailabilityDate, publicOfferCondition } from './offerPopularity';
 import { Offer, OfferStatus } from '../../../domain/model/offer';
 import type { propsOffer } from '../../../domain/model/offer';
 import type { QueryResultRow } from 'pg';
@@ -15,7 +15,9 @@ const offerColumns = `id, admin_disabled AS "adminDisabled", "userId", title, de
     max_quantity AS "maximumQuantity", min_quantity AS "minimumQuantity",
     location, start_availability_date AS "startDate",
     end_availability_date AS "endDate",
-    CASE WHEN admin_disabled THEN 'INACTIVE' ELSE CASE status ${Object.entries(databaseOfferStatuses)
+    CASE WHEN admin_disabled THEN 'INACTIVE'
+        WHEN status IN ${expirableOfferStatuses} AND end_availability_date < ${offerAvailabilityDate} THEN 'EXPIRED'
+        ELSE CASE status ${Object.entries(databaseOfferStatuses)
         .map(([status, stored]) => `WHEN '${stored}' THEN '${status}'`).join(' ')}
     END END AS status, "createdAt", "updatedAt"`;
 
@@ -115,10 +117,13 @@ export class OfferDAOPostgres implements OfferDAOInterface {
         }
         if (fields.length === 0) return false;
 
+        const requiresOpenPeriod = data.status === 'ACTIVE' ? 'TRUE'
+            : data.status === 'INACTIVE' ? `status IN ${expirableOfferStatuses}` : 'FALSE';
         // Check ownership and merged ranges again atomically, in case another PATCH ran.
         const result = await connection.query(
             `UPDATE offers SET ${fields.join(', ')} WHERE id = $${values.length + 1} AND "userId" = $${values.length + 2}
                 AND NOT (admin_disabled AND $${values.length + 7}::boolean)
+                AND (NOT (${requiresOpenPeriod}) OR COALESCE($${values.length + 6}::date, end_availability_date) >= ${offerAvailabilityDate})
                 AND COALESCE($${values.length + 3}::numeric, min_quantity) <= COALESCE($${values.length + 4}::numeric, max_quantity)
                 AND COALESCE($${values.length + 5}::date, start_availability_date) <= COALESCE($${values.length + 6}::date, end_availability_date)`,
             [...values, id, userId, data.minimumQuantity ?? null, data.maximumQuantity ?? null,

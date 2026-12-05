@@ -1,7 +1,7 @@
 import { ApplicationError } from '../../errors/ApplicationError';
 import { OfferDAOInterface, OfferUpdateData } from '../../../domain/interfaces/offer/OfferDAOInterface';
 import { UseCase } from '../useCase';
-import { offerDate } from './offerDate';
+import { offerDate, offerToday, renewOfferPeriodMessage } from './offerDate';
 
 type UpdateOfferInput = { id: string; userId: string; data: OfferUpdateData };
 
@@ -27,8 +27,12 @@ export class UpdateOffer implements UseCase<UpdateOfferInput, void> {
         if ((data.minimumQuantity ?? offer.minimumQuantity) > (data.maximumQuantity ?? offer.maximumQuantity)) {
             throw new ApplicationError('INVALID_QUANTITY_RANGE', 'A quantidade mínima não pode exceder a quantidade máxima');
         }
-        if ((data.endDate ?? calendarDate(offer.endDate)) < (data.startDate ?? calendarDate(offer.startDate))) {
+        const endDate = data.endDate ?? calendarDate(offer.endDate);
+        if (endDate < (data.startDate ?? calendarDate(offer.startDate))) {
             throw new ApplicationError('INVALID_DATE_RANGE', 'A data de término não pode preceder a data de início');
+        }
+        if ((data.status === 'ACTIVE' || (data.status === 'INACTIVE' && offer.status === 'EXPIRED')) && endDate < offerToday()) {
+            throw new ApplicationError('INVALID_DATE_RANGE', renewOfferPeriodMessage);
         }
 
         if (!(await this.offerDAO.update(id, userId, data))) {

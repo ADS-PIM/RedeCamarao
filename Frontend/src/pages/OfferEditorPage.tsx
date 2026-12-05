@@ -6,7 +6,8 @@ import { Dialog } from '../components/Dialog'
 import { PhotoAdjustmentDialog } from '../components/PhotoAdjustmentDialog'
 import type { PhotoAdjustment } from '../utils/photoAdjustment'
 import { ProductCard } from '../components/ProductCard'
-import { blankEditorValues, changeEditorUnit, editOfferHref, editorPayload, initialEditorValues, validateEditor, myOffersHref } from '../data/offerEditor'
+import { blankEditorValues, changeEditorUnit, editorPayload, initialEditorValues, myOffersHref, offerSavedAnchor, offerSaveMessages, offerSaveResult, validateEditor } from '../data/offerEditor'
+import { localDateString } from '../data/account'
 import { unitOptions } from '../data/offerUnits'
 import type { MeasuredField, WeightUnit } from '../data/offerUnits'
 import type { EditorPhoto, OfferEditorValues } from '../data/offerEditor'
@@ -18,10 +19,34 @@ import { brazilianStates } from '../utils/registration'
 import { sizeOptions } from '../data/products'
 import './OfferEditorPage.css'
 
+const maxOfferPhotos = 5
+const maxOfferPhotoSize = 10 * 1024 * 1024
+const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+const jpegSignature = [0xff, 0xd8, 0xff]
+const invalidPhotoMessage = 'Escolha fotos JPG ou PNG de até 10 MB cada.'
+
+async function readOfferPhoto(file: File): Promise<EditorPhoto> {
+  const header = new Uint8Array(await file.slice(0, pngSignature.length).arrayBuffer())
+  const type = pngSignature.every((byte, index) => header[index] === byte) ? 'image/png'
+    : jpegSignature.every((byte, index) => header[index] === byte) ? 'image/jpeg' : null
+  if (!type) throw new Error(invalidPhotoMessage)
+
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('Não foi possível ler a foto.'))
+    reader.readAsDataURL(file.slice(0, file.size, type))
+  })
+  const image = new Image()
+  image.src = data
+  await image.decode().catch(() => { throw new Error('Uma das imagens está danificada. Escolha outra foto.') })
+  return { key: crypto.randomUUID(), data, imageUrl: data, description: '' }
+}
+
 export function OfferEditorPage({ offerId, session, restoring, onSessionChange, onProfileLoad, onCreated }: {
   offerId?: string; session: UserSession | null; restoring: boolean;
   onSessionChange: (session: UserSession | null) => void; onProfileLoad: (name: string, profilePicture: string | null, location: string | null) => void
-  onCreated: (href: string) => void
+  onCreated: (href: string, options: { replace: boolean }) => void
 }) {
   const [values, setValues] = useState<OfferEditorValues | null>(null)
   const [original, setOriginal] = useState<ManagedOffer | null>(null)
@@ -35,12 +60,16 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
   const [attempt, setAttempt] = useState(0)
   const [errors, setErrors] = useState<ReturnType<typeof validateEditor>>({})
   const [feedback, setFeedback] = useState('')
-  const [success, setSuccess] = useState(() => new URLSearchParams(window.location.search).has('criada') ? 'Oferta cadastrada com sucesso.' : '')
+  const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
   const [reading, setReading] = useState(false)
+  const [draggingPhoto, setDraggingPhoto] = useState(false)
+  const [photoError, setPhotoError] = useState('')
   const [preview, setPreview] = useState(false)
   const [dirty, setDirty] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const saveError = useRef<HTMLParagraphElement>(null)
+  const saveSuccess = useRef<HTMLParagraphElement>(null)
   const pending = useRef(false)
   const action = useAuthenticatedAction(session, onSessionChange)
   const userId = session?.userId
@@ -77,6 +106,10 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
   }, [offerId, userId, userType, restoring, attempt, action, onProfileLoad])
 
   useEffect(() => {
+    if (success) saveSuccess.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [success])
+
+  useEffect(() => {
     if (!dirty) return
     const unload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     const leave = (event: MouseEvent) => {
@@ -99,25 +132,21 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
     setDirty(true); setSuccess(''); setErrors({})
   }
   async function addPhotos(files: FileList | null) {
-    if (!files?.length || reading || saving || editingPhoto || pendingPhotos.length) return
-    setFeedback(''); setSuccess('')
+    if (!files?.length || pending.current || editingPhoto || pendingPhotos.length) return
     const selected = Array.from(files)
     if (fileInput.current) fileInput.current.value = ''
-    if (selected.length + photos.length > 5) { setFeedback('Você pode adicionar até 5 fotos.'); return }
-    if (selected.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024)) { setFeedback('Escolha arquivos JPG ou PNG de até 10 MB cada.'); return }
+    setPhotoError(''); setFeedback(''); setSuccess('')
+    if (selected.length + photos.length > maxOfferPhotos) { setPhotoError('Você pode adicionar até 5 fotos.'); return }
+    if (selected.some(file => !file.size || file.size > maxOfferPhotoSize)) { setPhotoError(invalidPhotoMessage); return }
+    pending.current = true
     setReading(true)
     try {
-      const additions = await Promise.all(selected.map(async file => {
-        const data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Não foi possível ler a foto.')); reader.readAsDataURL(file)
-        })
-        const img = new Image(); img.src = data
-        await img.decode().catch(() => { throw new Error('Uma das imagens está danificada. Escolha outra foto.') })
-        return { key: crypto.randomUUID(), data, imageUrl: data, description: '' }
-      }))
+      const results = await Promise.allSettled(selected.map(readOfferPhoto))
+      const additions = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+      const failure = results.find(result => result.status === 'rejected')
       setPendingPhotos(additions)
-    } catch (error) { setFeedback(error instanceof Error ? error.message : 'Não foi possível adicionar as fotos.') }
-    finally { setReading(false); if (fileInput.current) fileInput.current.value = '' }
+      if (failure) setPhotoError(failure.reason instanceof Error ? failure.reason.message : 'Não foi possível adicionar as fotos.')
+    } finally { pending.current = false; setReading(false) }
   }
   function makeCover(key: string) { setPhotos(current => [...current.filter(photo => photo.key === key), ...current.filter(photo => photo.key !== key)]); setDirty(true); setSuccess('') }
 
@@ -132,25 +161,30 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
 
   async function save(publish: boolean | 'DRAFT') {
     if (!values || pending.current || reading || editingPhoto || pendingPhotos.length) return
-    const invalid = validateEditor(values)
+    const invalid = validateEditor(values, publish === true)
     setErrors(invalid); setFeedback(''); setSuccess('')
     if (Object.keys(invalid).length) {
       setFeedback('Confira os campos destacados antes de salvar.')
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.offer-editor-main [aria-invalid="true"]')?.focus())
       return
     }
-    if (photos.length > 5) { setFeedback('Remova as fotos excedentes para manter no máximo 5.'); return }
+    if (photos.length > maxOfferPhotos) { setFeedback('Remova as fotos excedentes para manter no máximo 5.'); return }
     pending.current = true; setSaving(true)
     try {
       const payload = editorPayload(values, photos, publish)
       if (!offerId) {
-        const created = await action(token => createOfferWithPhotos(token, payload))
-        setDirty(false); onCreated(`${editOfferHref(created.id)}?criada=1`); return
+        await action(token => createOfferWithPhotos(token, payload))
+        setDirty(false)
+        onCreated(`${myOffersHref}?criada=${offerSaveResult(values, publish)}#${offerSavedAnchor}`, { replace: true })
+        return
       }
       const savedPhotos = await action(token => saveEditedOffer(token, offerId, payload))
       setPhotos(savedPhotos); setValues(current => current && ({ ...current, available: publish === true })); setDirty(false)
-      setSuccess(publish === 'DRAFT' ? 'Rascunho salvo. Ele fica visível apenas na sua conta.' : publish ? 'Oferta salva e ativada. Ela será exibida durante o período de disponibilidade informado.' : 'Oferta salva como pausada. Ela não aparece no marketplace.')
-    } catch (error) { setFeedback(error instanceof Error ? error.message : 'Não foi possível salvar esta oferta.') }
+      setSuccess(offerSaveMessages[offerSaveResult(values, publish)])
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Não foi possível salvar esta oferta.')
+      requestAnimationFrame(() => saveError.current?.focus())
+    }
     finally { setSaving(false); pending.current = false }
   }
 
@@ -173,6 +207,13 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
   const completeness = checks.filter(check => check.done).length * 20
   const cropPhoto = editingPhoto ?? pendingPhotos[0]
   const busy = saving || reading || Boolean(cropPhoto)
+  const today = localDateString()
+  const publishAction = values.startDate > today ? 'agendar' : 'publicar'
+  const submitLabel = saving ? 'Salvando...' : values.available ? `${offerId ? 'Salvar' : 'Cadastrar'} e ${publishAction}` : 'Salvar como pausada'
+  const publicationHint = original?.adminDisabled ? 'Oferta desativada pela administração. Você pode corrigir os dados e salvar.'
+    : values.endDate && values.endDate < today ? 'O período informado já terminou. Atualize as datas para publicar a oferta.'
+    : values.available && values.startDate > today ? 'A oferta aparecerá no marketplace a partir da data inicial.'
+    : 'Desmarque para salvar como pausada.'
   const field = (key: keyof Omit<OfferEditorValues, 'available' | 'state' | 'description' | 'type' | 'size'>, label: string, type = 'text', hint?: string) => <FormField id={`editor-${key}`} label={label} type={type} required value={values[key]} onChange={value => change(key, value)} error={errors[key]} hint={hint} disabled={busy} maxLength={type === 'date' ? undefined : key === 'city' ? 200 : key === 'title' ? 255 : 20} inputMode={['price', 'weight', 'minimumQuantity', 'maximumQuantity'].includes(key) ? 'decimal' : undefined} />
   const select = (key: 'type' | 'size' | 'state', label: string, options: { value: string; label: string }[]) => <div className="form-field"><label htmlFor={`editor-${key}`}>{label} *</label><select id={`editor-${key}`} disabled={busy} value={values[key]} aria-invalid={Boolean(errors[key])} aria-describedby={errors[key] ? `editor-${key}-error` : undefined} onChange={event => change(key, event.target.value)}><option value="">Selecione</option>{values[key] && !options.some(option => option.value === values[key]) && <option value={values[key]}>{values[key]}</option>}{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{errors[key] && <p className="field-error" id={`editor-${key}-error`}>{errors[key]}</p>}</div>
   const measuredField = (key: MeasuredField, label: string) => {
@@ -200,16 +241,27 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
 
   return <main id="main-content" className="offer-editor-main">
     <section className="editor-heading"><div className="container editor-heading-inner"><div><p className="editor-eyebrow">Minhas ofertas</p><h1>{offerId ? 'Editar oferta' : 'Cadastrar oferta'}</h1><p>{offerId ? 'Atualize os dados e as fotos do seu lote.' : 'Apresente seu lote com fotos e informações para os compradores.'}</p></div>
-      <div className="editor-heading-actions"><button type="button" className="button button-secondary" disabled={busy} onClick={() => void save('DRAFT')}>Salvar rascunho</button><button type="button" className="button button-secondary" disabled={busy} onClick={() => setPreview(true)}><Icon name="eye" />Visualizar</button><button type="submit" form="offer-editor-form" className="button button-success" disabled={busy}>{saving ? 'Salvando...' : values.available ? offerId ? 'Salvar e publicar' : 'Cadastrar e publicar' : 'Salvar como pausada'}</button></div>
+      <button type="button" className="button button-secondary" disabled={busy} onClick={() => setPreview(true)}><Icon name="eye" />Visualizar</button>
     </div></section>
-    <div className="container editor-save-feedback" aria-live="polite">{feedback && <p className="editor-error" role="alert"><Icon name="info" />{feedback}</p>}{success && <p className="editor-success" role="status"><Icon name="check" />{success}</p>}</div>
     <div className="container editor-layout">
       <form id="offer-editor-form" noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); void save(values.available) }}>
-        <section className="editor-panel" aria-labelledby="editor-photos-title"><div className="editor-panel-heading"><div><h2 id="editor-photos-title">Fotos da oferta</h2><p>Adicione até 5 fotos.</p></div><span className="editor-photo-count">{photos.length} de 5</span></div>
+        <section className="editor-panel" aria-labelledby="editor-photos-title"><div className="editor-panel-heading"><div><h2 id="editor-photos-title">Fotos da oferta</h2><p>Adicione até {maxOfferPhotos} fotos.</p></div><span className="editor-photo-count">{photos.length} de {maxOfferPhotos}</span></div>
           <p className="editor-photo-notice" id="editor-photo-notice"><Icon name="info" /><span><strong>Foto de exposição:</strong> a primeira foto anexada será exibida nos cards da oferta. Para trocar, use “Definir capa” na foto desejada.</span></p>
           <div className="editor-photos">{photos.map((photo, index) => <figure className={`editor-photo${index === 0 ? ' editor-photo-cover' : ''}`} key={photo.key}><img src={photo.imageUrl} alt={photo.description || `Foto ${index + 1} da oferta`} onError={event => { event.currentTarget.style.visibility = 'hidden'; event.currentTarget.parentElement?.classList.add('editor-photo-failed') }} /><figcaption><button type="button" disabled={busy} aria-pressed={index === 0} className={index === 0 ? 'is-cover' : ''} onClick={() => makeCover(photo.key)} aria-label={index === 0 ? 'Foto de capa' : `Usar foto ${index + 1} como capa`}>{index === 0 ? 'Capa' : 'Definir capa'}</button><button type="button" disabled={busy} className="editor-photo-adjust" onClick={() => setEditingPhoto(photo)} aria-label={`Ajustar foto ${index + 1}`}><Icon name="edit" />Ajustar</button><button type="button" disabled={busy} aria-label={`Remover foto ${index + 1}`} title={`Remover foto ${index + 1}`} onClick={() => { setPhotos(current => current.filter(item => item.key !== photo.key)); setDirty(true); setSuccess('') }}><Icon name="trash" /><span className="visually-hidden">Remover</span></button></figcaption></figure>)}
-          {photos.length < 5 && <button type="button" className="editor-add-photo" disabled={busy} onClick={() => fileInput.current?.click()}><Icon name="images" /><strong>{reading ? 'Lendo fotos...' : 'Adicionar foto'}</strong><small>JPG ou PNG · até 10 MB</small></button>}</div>
-          <input className="visually-hidden" ref={fileInput} type="file" tabIndex={-1} accept="image/jpeg,image/png" multiple disabled={busy} aria-label="Selecionar fotos" aria-describedby="editor-photo-notice" onChange={event => void addPhotos(event.target.files)} />
+          {photos.length < maxOfferPhotos && <button type="button" className={`editor-add-photo${draggingPhoto ? ' is-dragging' : ''}`} disabled={busy}
+            aria-labelledby="editor-add-photo-label" aria-describedby="editor-photo-formats" onClick={() => fileInput.current?.click()}
+            onDragOver={event => {
+              if (!event.dataTransfer.types.includes('Files')) return
+              event.preventDefault()
+              event.dataTransfer.dropEffect = busy ? 'none' : 'copy'
+              if (!busy) setDraggingPhoto(true)
+            }} onDragLeave={() => setDraggingPhoto(false)} onDrop={event => {
+              event.preventDefault()
+              setDraggingPhoto(false)
+              void addPhotos(event.dataTransfer.files)
+            }}><Icon name="images" /><strong id="editor-add-photo-label">{reading ? 'Lendo fotos...' : 'Adicionar foto'}</strong><small id="editor-photo-formats">Arraste as fotos até aqui ou clique para escolher. JPG ou PNG · até 10 MB por foto</small></button>}</div>
+          <input className="visually-hidden" ref={fileInput} type="file" tabIndex={-1} accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple disabled={busy} aria-label="Selecionar fotos" aria-describedby="editor-photo-notice" onChange={event => void addPhotos(event.target.files)} />
+          {photoError && <p className="field-error" role="alert">{photoError}</p>}
           {photos.length === 0 && <p className="editor-photo-hint">Mostre o lote real para ajudar o comprador a conhecer sua oferta.</p>}
         </section>
         <section className="editor-panel" aria-labelledby="editor-info-title"><h2 id="editor-info-title">Informações principais</h2><div className="editor-fields"><div className="editor-field-wide">{field('title', 'Título da oferta', 'text', 'Seja direto: tipo de camarão, condição e quantidade.')}</div>
@@ -218,9 +270,19 @@ export function OfferEditorPage({ offerId, session, restoring, onSessionChange, 
         </div></section>
         <section className="editor-panel" aria-labelledby="editor-price-title"><h2 id="editor-price-title">Preço e quantidade</h2><div className="editor-fields editor-price-fields">{measuredField('price', 'Preço')}{measuredField('weight', 'Quantidade disponível')}{measuredField('minimumQuantity', 'Quantidade mínima')}{measuredField('maximumQuantity', 'Quantidade máxima')}</div>
           <div className="editor-fields">{field('city', 'Cidade')}{select('state', 'Estado', brazilianStates.map(state => ({ value: state.code, label: `${state.name} (${state.code})` })))}{field('startDate', 'Disponível a partir de', 'date')}{field('endDate', 'Disponível até', 'date', 'Após esta data, a oferta deixa de aparecer no marketplace.')}</div>
-          <label className="editor-available"><input type="checkbox" checked={values.available} disabled={busy || original?.adminDisabled} onChange={event => change('available', event.target.checked)} /><span><strong>Oferta disponível para negociação</strong><small>{original?.adminDisabled ? 'Oferta desativada pela administração. Você pode corrigir os dados e salvar.' : 'Desmarque para salvar como pausada.'}</small></span></label>
+          <label className="editor-available"><input type="checkbox" checked={values.available} disabled={busy || original?.adminDisabled} onChange={event => change('available', event.target.checked)} /><span><strong>Publicar durante o período informado</strong><small>{publicationHint}</small></span></label>
         </section>
-        <div className="editor-bottom-actions"><a className="button button-secondary" href={myOffersHref}>Voltar às minhas ofertas</a><button type="submit" className="button button-success" disabled={busy}>{saving ? 'Salvando...' : values.available ? offerId ? 'Salvar e publicar' : 'Cadastrar e publicar' : 'Salvar como pausada'}</button></div>
+        <div>
+          <div className="editor-bottom-actions">
+            <a className="button button-secondary" href={myOffersHref}>Voltar às minhas ofertas</a>
+            <div className="editor-save-actions">
+              <button type="button" className="button button-secondary" disabled={busy} onClick={() => void save('DRAFT')}>Salvar rascunho</button>
+              <button type="submit" className="button button-success" disabled={busy}>{submitLabel}</button>
+            </div>
+          </div>
+          {feedback && <p ref={saveError} className="editor-error editor-save-feedback" role="alert" tabIndex={-1}><Icon name="info" />{feedback}</p>}
+          <div role="status">{success && <p ref={saveSuccess} className="editor-success editor-save-feedback"><Icon name="check" />{success}</p>}</div>
+        </div>
       </form>
       <aside className="editor-sidebar" aria-label="Orientações para o anúncio"><section className="editor-panel"><h2>Preenchimento do anúncio</h2><progress value={completeness} max={100} aria-label="Preenchimento do anúncio" /><strong className="editor-completeness">{completeness}% completo</strong><ul>{checks.map(check => <li key={check.label}><Icon name={check.done ? 'check' : 'info'} className={check.done ? 'editor-check-done' : ''} /><span>{check.label}</span></li>)}</ul></section>
         <section className="editor-panel"><h2>Antes de publicar</h2><ul><li><Icon name="info" /><span>Confirme se a quantidade e o período estão atualizados.</span></li><li><Icon name="info" /><span>Use fotos reais e uma descrição clara do lote.</span></li><li><Icon name="info" /><span>Combine os detalhes da negociação diretamente com o comprador.</span></li></ul></section>

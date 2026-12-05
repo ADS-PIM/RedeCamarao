@@ -1,5 +1,7 @@
 import type { Offer } from './marketplace.ts'
-import { getOfferState } from './products.ts'
+import { getShrimpType } from './catalogFilters.ts'
+import type { ShrimpTypeFilter } from './catalogFilters.ts'
+import { splitOfferLocation } from './offerAttributes.ts'
 import { brazilianStates } from '../utils/registration.ts'
 
 export type Producer = {
@@ -12,7 +14,7 @@ export type Producer = {
   activeOfferCount: number
 }
 export type ProducerProfile = { producer: Producer; offers: Offer[] }
-export type ProducerOfferFilter = 'all' | 'gray' | 'white' | 'other'
+export type ProducerOfferFilter = 'all' | ShrimpTypeFilter
 export type ProducerFilters = { name: string; state: string; city: string }
 export type ProducerSort = 'relevant' | 'name-asc' | 'name-desc' | 'offers-desc'
 export const emptyProducerFilters: ProducerFilters = { name: '', state: '', city: '' }
@@ -38,17 +40,8 @@ export function producerIdFromPath(pathname: string) {
 
 export function producerLocation(location: string | null) {
   const raw = location?.trim() ?? ''
-  const state = raw ? getOfferState(raw) : null
+  const { city, state } = splitOfferLocation(raw)
   const stateName = brazilianStates.find(item => item.code === state)?.name ?? ''
-  let city = raw
-  if (state) {
-    if (normalize(raw) === normalize(stateName) || raw.toUpperCase() === state) city = ''
-    else {
-      const parts = raw.split(/\s*[,/–]\s*|\s+-\s+/)
-      if (parts.length > 1 && getOfferState(parts.at(-1)!) === state) city = parts.slice(0, -1).join(', ')
-      else city = raw.replace(new RegExp(`\\s+${state}$`, 'i'), '').trim()
-    }
-  }
   return { city, state, label: city && stateName ? `${city}, ${stateName}` : stateName || raw || 'Localização não informada' }
 }
 
@@ -85,10 +78,5 @@ export function sortProducers(producers: Producer[], sort: ProducerSort, query =
 
 export function filterProducerOffers(offers: Offer[], filter: ProducerOfferFilter) {
   if (filter === 'all') return offers
-  return offers.filter(offer => {
-    const type = normalize(offer.type ?? '')
-    if (filter === 'gray') return type.includes('cinza')
-    if (filter === 'white') return type.includes('branco')
-    return !type.includes('cinza') && !type.includes('branco')
-  })
+  return offers.filter(offer => getShrimpType(offer.type) === filter)
 }

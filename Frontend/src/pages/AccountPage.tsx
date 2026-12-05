@@ -11,7 +11,7 @@ import type { OfferDetail } from '../data/marketplace'
 import { readSavedOffers, savedOffersKey, setOfferSaved } from '../data/offerDetail'
 import { producerHref } from '../data/producers'
 import { editOfferHref, myOffersHref, newOfferHref } from '../data/offerEditor'
-import { isPublishedOffer } from '../data/account'
+import { isPublishedOffer, localDateString, managedOfferTab } from '../data/account'
 import { logoutUser } from '../services/auth'
 import type { UserSession } from '../services/auth'
 import { fetchOfferDetail } from '../services/offers'
@@ -108,9 +108,11 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
     if (profile) onProfileLoad?.(profile.name, profile.profilePicture ?? null, profile.location)
   }, [profile, onProfileLoad])
 
-  const activeCount = offers.filter(offer => isPublishedOffer(offer)).length
-  const pausedCount = offers.filter(offer => offer.status === 'INACTIVE').length
-  const completedCount = offers.filter(offer => ['EXPIRED', 'SOLD_OUT', 'CANCELLED'].includes(offer.status)).length
+  const today = localDateString()
+  const statuses = offers.map(offer => managedOfferTab(offer, today))
+  const activeCount = offers.filter(offer => isPublishedOffer(offer, today)).length
+  const pausedCount = statuses.filter(status => status === 'INACTIVE').length
+  const completedCount = statuses.filter(status => status === 'CLOSED').length
   const savedOffersLoading = profile?.userType === 'BUYER' && savedLoadedKey !== savedRequestKey
 
   async function updatePhoto(data: string | null) {

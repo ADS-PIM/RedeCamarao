@@ -5,7 +5,7 @@ import { adminApi, request, type Authorized } from '../../services/moderation'
 
 const definitions = {
   disable: ['Desativar oferta','A oferta sairá do marketplace imediatamente. Somente a administração poderá reativá-la.','Confirmar desativação','Informações inconsistentes'],
-  enable: ['Reativar oferta','A oferta volta a seguir o status e o período de disponibilidade definidos pelo produtor.','Reativar oferta','Informações regularizadas'],
+  enable: ['Remover bloqueio da oferta','A oferta volta a seguir o status e o período de disponibilidade definidos pelo produtor.','Remover bloqueio','Informações regularizadas'],
   remove: ['Excluir oferta','A publicação será removida permanentemente do marketplace.','Excluir oferta','Violação grave das políticas'],
   ban: ['Banir conta','O titular perderá o acesso à plataforma e todas as suas ofertas serão desativadas.','Banir conta','Fraude ou tentativa de golpe'],
   restore: ['Reativar conta','O titular poderá acessar a plataforma novamente. As ofertas desativadas poderão ser revisadas individualmente.','Reativar conta','Revisão do bloqueio'],

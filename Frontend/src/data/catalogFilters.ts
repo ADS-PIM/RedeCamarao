@@ -8,7 +8,7 @@ import { brazilianStates } from '../utils/registration.ts'
 export const wholesaleMinimumKg = 500
 
 export function catalogSearchWords(value: string) {
-  return normalizeSearch(value).split(/\s+/).filter(Boolean)
+  return normalizeSearch(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 }
 
 export function normalizeSearch(value: string) {
@@ -19,8 +19,21 @@ export function matchesCatalogSearch(offer: Offer, words: string[]) {
   if (!words.length) return true
   const state = getOfferState(offer.location)
   const stateName = brazilianStates.find(item => item.code === state)?.name ?? ''
+  const locationWords = catalogSearchWords(offer.location)
+  const type = getShrimpType(offer.type)
   const text = normalizeSearch(`${offer.title} ${offer.description} ${offer.type ?? ''} ${offer.size} ${offer.location} ${state ?? ''} ${stateName} ${offer.weight} kg`)
-  return words.every(word => text.includes(word))
+  return words.every((word, index) => {
+    if (shrimpSearchWords.has(word)) return true
+    const requestedType = shrimpSearchTypes.get(word)
+    if (!requestedType) return text.includes(word)
+
+    const previousWord = words[index - 1]
+    // A color can be part of a place name, such as Rio Branco.
+    const isPlaceName = previousWord && !shrimpSearchWords.has(previousWord)
+      && locationWords.some((part, position) => part === previousWord && locationWords[position + 1] === word)
+    if (previousWord === 'rio' && word === 'branco') return Boolean(isPlaceName)
+    return isPlaceName || type === requestedType
+  })
 }
 
 export const shrimpTypeOptions = [
@@ -29,6 +42,10 @@ export const shrimpTypeOptions = [
   { id: 'other', label: 'Outros tipos' },
 ] as const
 export type ShrimpTypeFilter = typeof shrimpTypeOptions[number]['id']
+const shrimpSearchWords = new Set(['camarao', 'camrao', 'camaroes'])
+const shrimpSearchTypes = new Map<string, ShrimpTypeFilter>([
+  ['cinza', 'gray'], ['cinzas', 'gray'], ['branco', 'white'], ['brancos', 'white'],
+])
 export type CatalogSelection = {
   types: ShrimpTypeFilter[]
   sizes: SizeFilter[]
@@ -42,7 +59,7 @@ export const emptyCatalogSelection: CatalogSelection = {
 }
 
 export function getShrimpType(type: string | null): ShrimpTypeFilter {
-  const text = (type ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const text = normalizeSearch(type ?? '')
   return text.includes('cinza') ? 'gray' : text.includes('branco') ? 'white' : 'other'
 }
 

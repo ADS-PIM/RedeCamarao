@@ -5,6 +5,7 @@ import {UserDAOInterface,UserUpdateData} from '../../../domain/interfaces/user/U
 import type { PublicProducer, PublicProducerDAOInterface } from '../../../domain/interfaces/user/PublicProducerDAOInterface';
 import type { QueryResultRow } from 'pg';
 import { imageStorage } from '../../../service/imageStorage';
+import { offerAvailabilityDate } from './offerPopularity';
 
 
 const userColumns = `
@@ -32,8 +33,7 @@ const publicProducerQuery = `
         SELECT "userId", COUNT(*) AS "activeOfferCount"
         FROM offers
         WHERE status = 'ATIVO' AND NOT admin_disabled
-            AND start_availability_date <= CURRENT_DATE
-            AND end_availability_date >= CURRENT_DATE
+            AND ${offerAvailabilityDate} BETWEEN start_availability_date AND end_availability_date
         GROUP BY "userId"
     ) AS "activeOffers" ON "activeOffers"."userId" = u.id
     WHERE u.user_type = $1 AND u.account_status = 'ACTIVE'

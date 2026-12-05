@@ -4,7 +4,7 @@ import { measuredDecimals, parseMeasuredValue, toCanonical } from './offerUnits.
 import type { MeasuredField, UnitField, WeightUnit } from './offerUnits.ts'
 import type { PhotoAdjustment } from '../utils/photoAdjustment.ts'
 import { brazilianStates } from '../utils/registration.ts'
-import { localDateString } from './account.ts'
+import { canPauseOffer, localDateString, managedOfferState } from './account.ts'
 
 export type OfferEditorValues = {
   title: string; description: string; type: string; size: string; price: string; weight: string;
@@ -16,6 +16,28 @@ export type EditorPhoto = { key: string; id?: string; data?: string; imageUrl: s
 export function editOfferHref(id: string) { return `/painel/ofertas/${encodeURIComponent(id)}/editar` }
 export const newOfferHref = '/painel/ofertas/nova'
 export const myOffersHref = '/painel/ofertas'
+export const offerSavedAnchor = 'oferta-salva'
+
+export const offerSaveMessages = {
+  published: 'Oferta publicada com sucesso.',
+  scheduled: 'Publicação agendada com sucesso.',
+  paused: 'Oferta salva como pausada.',
+  expired: 'Oferta salva. O período de disponibilidade está encerrado.',
+  draft: 'Rascunho salvo com sucesso.',
+}
+
+export function offerSaveResult(values: OfferEditorValues, publish: boolean | 'DRAFT', today = localDateString()): keyof typeof offerSaveMessages {
+  if (publish === 'DRAFT') return 'draft'
+  if (publish) return values.startDate > today ? 'scheduled' : 'published'
+  return values.endDate < today ? 'expired' : 'paused'
+}
+
+export function createdOfferMessage(search: string): string {
+  const result = new URLSearchParams(search).get('criada')
+  if (result === '1') return 'Oferta cadastrada com sucesso.'
+  return Object.entries(offerSaveMessages).find(([key]) => key === result)?.[1] ?? ''
+}
+
 export function blankEditorValues(location: string | null = null): OfferEditorValues {
   const parsed = producerLocation(location)
   return { title: '', description: '', type: '', size: '', price: '', weight: '', minimumQuantity: '', maximumQuantity: '',
@@ -32,7 +54,7 @@ export function initialEditorValues(offer: ManagedOffer): OfferEditorValues {
   return { title: offer.title, description: offer.description, type: offer.type ?? '', size: offer.size,
     priceUnit: 'kg', weightUnit: 'kg', minimumQuantityUnit: 'kg', maximumQuantityUnit: 'kg',
     price: offer.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), weight: number(offer.weight), minimumQuantity: number(offer.minimumQuantity), maximumQuantity: number(offer.maximumQuantity),
-    city: location.city, state: location.state ?? '', startDate: offer.startDate.slice(0, 10), endDate: offer.endDate.slice(0, 10), available: offer.status === 'ACTIVE' }
+    city: location.city, state: location.state ?? '', startDate: offer.startDate.slice(0, 10), endDate: offer.endDate.slice(0, 10), available: canPauseOffer(managedOfferState(offer)) }
 }
 export function changeEditorUnit(values: OfferEditorValues, field: MeasuredField, unit: WeightUnit): OfferEditorValues {
   const key: UnitField = `${field}Unit`
@@ -46,7 +68,7 @@ function canonicalValue(values: OfferEditorValues, field: MeasuredField) {
   const unit = values[`${field}Unit`]
   return toCanonical(parseMeasuredValue(values[field], measuredDecimals(field, unit)), field, unit)
 }
-export function validateEditor(values: OfferEditorValues) {
+export function validateEditor(values: OfferEditorValues, publish = values.available) {
   const errors: Partial<Record<keyof OfferEditorValues, string>> = {}
   for (const key of ['title', 'description', 'type', 'size', 'city'] as const) {
     if (!values[key].trim()) errors[key] = 'Preencha este campo.'
@@ -66,6 +88,7 @@ export function validateEditor(values: OfferEditorValues) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(values[key]) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== values[key]) errors[key] = 'Informe uma data válida.'
   }
   if (!errors.startDate && !errors.endDate && values.endDate < values.startDate) errors.endDate = 'A data final não pode ser anterior à inicial.'
+  if (publish && !errors.endDate && values.endDate < localDateString()) errors.endDate = 'Informe uma data final a partir de hoje para publicar.'
   return errors
 }
 export function editorPayload(values: OfferEditorValues, photos: EditorPhoto[], publish: boolean | 'DRAFT') {

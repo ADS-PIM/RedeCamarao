@@ -50,9 +50,9 @@ export function ProductFilters({ offers, query, applied, value, unavailable, loa
         </fieldset>
         <fieldset className="filter-group location-group">
           <legend>Localização</legend>
-          <label className="filter-field" htmlFor="products-location">Cidade ou estado</label>
-          <input id="products-location" type="search" placeholder="Ex.: Fortaleza, Ceará" value={value.location} onChange={event => onChange({ ...value, location: event.target.value })} />
-          <p className="filter-subtitle" id="states-title">Estados</p>
+          <label className="filter-field" htmlFor="products-city">Cidade</label>
+          <input id="products-city" type="search" placeholder="Ex.: Fortaleza" value={value.city} onChange={event => onChange({ ...value, city: event.target.value })} />
+          <p className="filter-subtitle" id="states-title">Estado</p>
           <details className={`products-state-picker${value.states.length ? ' has-selection' : ''}`}>
             <summary><span>{value.states.length ? `${value.states.length} ${value.states.length === 1 ? 'estado selecionado' : 'estados selecionados'}` : 'Todos os estados'}</span><Icon name="chevron" /></summary>
             <div className="filter-options state-options" role="group" aria-label="Escolha um ou mais estados">

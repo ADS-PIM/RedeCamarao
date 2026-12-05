@@ -1,8 +1,7 @@
 import type { Offer } from './marketplace.ts'
-import { brazilianStates } from '../utils/registration.ts'
 import { catalogSearchWords, emptyCatalogSelection, matchesCatalogSearch, matchesCatalogFilters, normalizeSearch, validateCatalogQuantity } from './catalogFilters.ts'
 import type { CatalogSelection } from './catalogFilters.ts'
-import { getOfferState } from './offerAttributes.ts'
+import { splitOfferLocation } from './offerAttributes.ts'
 export { getOfferState, getOfferSize } from './offerAttributes.ts'
 
 export const sizeOptions = [
@@ -23,14 +22,14 @@ export type SizeFilter = typeof sizeOptions[number]['id']
 export type QuantityFilter = typeof quantityOptions[number]['id']
 export type ProductSort = 'recent' | 'price-asc' | 'price-desc' | 'quantity-desc'
 export type ProductFilters = CatalogSelection & {
-  location: string
+  city: string
   minPrice: string
   maxPrice: string
   quantities: QuantityFilter[]
 }
 
 export const emptyProductFilters: ProductFilters = {
-  ...emptyCatalogSelection, location: '', minPrice: '', maxPrice: '', quantities: [],
+  ...emptyCatalogSelection, city: '', minPrice: '', maxPrice: '', quantities: [],
 }
 export const productsPerPage = 6
 
@@ -60,15 +59,13 @@ export function validateProductPrices(filters: ProductFilters): { field: 'minPri
 export function filterProductOffers(offers: Offer[], query: string, filters: ProductFilters) {
   if (validateProductPrices(filters) || validateCatalogQuantity(filters)) return []
   const words = catalogSearchWords(query)
-  const locationWords = normalizeSearch(filters.location).split(/[^a-z0-9]+/).filter(Boolean)
+  const cityWords = catalogSearchWords(filters.city)
   const minimum = parseProductPrice(filters.minPrice)
   const maximum = parseProductPrice(filters.maxPrice)
   return offers.filter(offer => {
-    const state = getOfferState(offer.location)
-    const stateName = brazilianStates.find(item => item.code === state)?.name ?? ''
-    const searchableLocation = normalizeSearch(`${offer.location} ${stateName} ${state ?? ''}`).replace(/[^a-z0-9]+/g, ' ')
+    const city = cityWords.length ? normalizeSearch(splitOfferLocation(offer.location).city) : ''
     return matchesCatalogSearch(offer, words)
-      && locationWords.every(word => searchableLocation.includes(word))
+      && cityWords.every(word => city.includes(word))
       && matchesCatalogFilters(offer, filters)
       && (minimum === null || offer.price >= minimum)
       && (maximum === null || offer.price <= maximum)

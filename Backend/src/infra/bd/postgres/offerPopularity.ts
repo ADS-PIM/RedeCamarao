@@ -1,7 +1,10 @@
 import { connection } from '../../../util/connection';
 
+export const offerAvailabilityDate = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
+export const expirableOfferStatuses = `('ATIVO', 'PAUSADO', 'EXPIRADO')`;
+
 export const publicOfferCondition = `status = 'ATIVO' AND NOT admin_disabled
-    AND CURRENT_DATE BETWEEN start_availability_date AND end_availability_date
+    AND ${offerAvailabilityDate} BETWEEN start_availability_date AND end_availability_date
     AND EXISTS (SELECT 1 FROM users u WHERE u.id = offers."userId" AND u.account_status = 'ACTIVE')`;
 
 export async function recordOfferView(offerId: string) {

@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { connection } from '../util/connection';
+import { offerAvailabilityDate } from '../infra/bd/postgres/offerPopularity';
 import { imageStorage } from './imageStorage';
 import { deliverNotifications } from './moderationEmail';
 
@@ -7,7 +8,7 @@ export class ModerationError extends Error {
     constructor(public status: number, message: string) { super(message); }
 }
 export const actions = {
-    disable: 'Oferta desativada', enable: 'Oferta reativada', remove: 'Oferta excluída',
+    disable: 'Oferta desativada', enable: 'Bloqueio da oferta removido', remove: 'Oferta excluída',
     ban: 'Conta banida', restore: 'Conta reativada',
     suspend: 'Conta suspensa', review: 'Denúncia em análise', archive: 'Denúncia arquivada',
 } as const;
@@ -125,7 +126,7 @@ export async function submitReport(userId: string, input: Record<string, unknown
         const id = requiredText(input.offerId ?? input.accountId,36,'referência');
         const target = input.offerId ? (await db.query(`SELECT o.id,o.title,u.id AS owner,u.name FROM offers o JOIN users u ON u.id=o."userId"
             WHERE o.id=$1 AND NOT o.admin_disabled AND o.status='ATIVO' AND u.account_status='ACTIVE'
-            AND CURRENT_DATE BETWEEN o.start_availability_date AND o.end_availability_date FOR SHARE`,[id])).rows[0]
+            AND ${offerAvailabilityDate} BETWEEN o.start_availability_date AND o.end_availability_date FOR SHARE`,[id])).rows[0]
             : (await db.query("SELECT id AS owner,name FROM users WHERE id=$1 AND user_type='PRODUCER' AND account_status='ACTIVE' FOR SHARE",[id])).rows[0];
         if (!target || target.owner === userId) throw new ModerationError(400,'Esta publicação ou conta não pode ser denunciada.');
         const { rows } = await db.query(`INSERT INTO moderation_reports(offer_id,offer_title,account_id,account_name,reporter_id,reporter_name,category,narrative)

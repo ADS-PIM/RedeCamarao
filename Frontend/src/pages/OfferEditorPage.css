@@ -7,7 +7,6 @@
 .editor-heading h1 { margin-top: 6px; font-size: clamp(30px, 3vw, 42px); line-height: 1.2; letter-spacing: -.8px; }
 .editor-heading-inner > div > p:last-child:not(.editor-eyebrow) { margin-top: 12px; color: var(--muted); font-size: 15px; line-height: 1.6; }
 .editor-eyebrow { color: var(--primary); text-transform: uppercase; font-size: 12px; font-weight: 700; letter-spacing: .4px; }
-.editor-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .editor-layout { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr); align-items: start; gap: 28px; padding-block: 32px 48px; }
 #offer-editor-form, .editor-sidebar { display: grid; gap: 24px; min-width: 0; }
 .editor-panel { min-width: 0; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
@@ -31,7 +30,9 @@
 .editor-photo figcaption > .is-cover:first-child { color: var(--action-green); text-transform: uppercase; }
 .editor-photo-failed::before { position: absolute; inset: 30% 10% auto; content: 'Foto indisponível'; color: var(--muted); font-size: 12px; text-align: center; }
 .editor-add-photo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 170px; padding: 20px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--surface-soft); color: var(--primary); text-align: center; }
-.editor-add-photo:hover { background: var(--accent-soft); }
+.editor-add-photo:hover, .editor-add-photo.is-dragging { background: var(--accent-soft); }
+.editor-add-photo.is-dragging { border-color: var(--primary); }
+.editor-add-photo > * { pointer-events: none; }
 .editor-add-photo > span { font-size: 38px; font-weight: 300; line-height: 1; }
 .editor-add-photo > svg { width: 32px; height: 32px; }
 .editor-add-photo strong { font-size: 14px; }
@@ -61,13 +62,13 @@
 .editor-sidebar li > .editor-check-done { color: #16835e; }
 .editor-note { display: flex; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 10px; background: var(--surface-muted); color: var(--muted); font-size: 13px; line-height: 1.7; }
 .editor-note > svg { width: 19px; height: 19px; flex-shrink: 0; margin-top: 2px; }
-.editor-save-feedback:empty { display: none; }
-.editor-save-feedback:not(:empty) { padding-top: 24px; }
+.editor-save-feedback { margin-top: 12px; scroll-margin-block: 16px; }
 .editor-error, .editor-success { display: flex; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 10px; font-size: 14px; line-height: 1.6; }
 .editor-error { background: #fff1f3; color: #b7353b; }
 .editor-success { background: #edf8f3; color: #167752; }
 .editor-error svg, .editor-success svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 2px; }
-.editor-bottom-actions { display: flex; justify-content: space-between; gap: 16px; }
+.editor-bottom-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.editor-save-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
 .editor-state { display: grid; justify-items: center; align-content: center; gap: 18px; min-height: 430px; padding-block: 48px; text-align: center; }
 .editor-state > svg { width: 34px; height: 34px; color: var(--primary); }
 .editor-state h1 { font-size: 28px; }
@@ -90,8 +91,6 @@
 }
 @media (max-width: 640px) {
   .editor-heading-inner { padding-block: 24px; gap: 20px; }
-  .editor-heading-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-  .editor-heading-actions > button:last-child { grid-column: 1 / -1; }
   .offer-editor-main .button { padding-inline: 12px; font-size: 13px; }
   .editor-layout { gap: 24px; padding-block: 24px 32px; }
   .editor-panel { padding: 20px; }
@@ -103,7 +102,8 @@
   .editor-add-photo { min-height: 160px; }
   .editor-photo figcaption { padding-inline: 4px; }
   .editor-fields, .editor-sidebar { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .editor-bottom-actions { flex-direction: column-reverse; }
+  .editor-bottom-actions { align-items: stretch; flex-direction: column; }
+  .editor-save-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .offer-editor-main * { transition: none !important; } }
 .editor-measure-field { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px 12px; min-width: 0; }

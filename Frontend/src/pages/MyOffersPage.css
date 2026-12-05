@@ -25,7 +25,9 @@
 .my-offers-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-top: 24px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .my-offers-pagination .catalog-pagination { margin: 0; }
 .my-offers-note { max-width: none; }
-.my-offers-panel > .editor-success, .my-offers-panel > .editor-error { margin-bottom: 18px; }
+.my-offers-panel > .editor-error { margin-bottom: 18px; }
+.my-offers-panel > .my-offers-success { margin-top: 18px; }
+.my-offers-success { scroll-margin-top: 24px; }
 @media (max-width: 1200px) { .my-offers-toolbar { flex-wrap: wrap; gap: 14px; } .my-offers-toolbar .account-search { width: 100%; } .my-offers-toolbar > p { margin-right: auto; margin-left: 0; } }
 @container my-offers (max-width: 1100px) {
   .my-offers-table tr { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); }

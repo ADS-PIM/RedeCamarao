@@ -1,5 +1,5 @@
 import { ApplicationError } from '../../errors/ApplicationError';
-import { offerDate } from '../../usecase/offer/offerDate';
+import { offerDate, offerToday, renewOfferPeriodMessage } from '../../usecase/offer/offerDate';
 
 export type EditorPhoto = { id?: string; data?: string; description: string };
 export type OfferEditorData = {
@@ -31,6 +31,7 @@ export function parseOfferEditor(body: unknown): { offer: OfferEditorData; photo
     data.endDate = offerDate(offer.endDate);
     if (data.endDate < data.startDate) return invalid('A data final não pode ser anterior à data inicial');
     if (!['ACTIVE', 'INACTIVE', 'DRAFT'].includes(offer.status)) return invalid('Status inválido');
+    if (offer.status === 'ACTIVE' && data.endDate < offerToday()) return invalid(renewOfferPeriodMessage);
     data.status = offer.status;
     const seen = new Set<string>();
     const parsed = photos.map(photo => {

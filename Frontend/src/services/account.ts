@@ -111,6 +111,10 @@ export async function createOffer(token: string, data: NewOffer, baseUrl = apiBa
 
 export async function updateOffer(token: string, id: string, data: OfferUpdate, baseUrl = apiBaseUrl): Promise<void> {
   const response = await request(`/offer/${encodeURIComponent(id)}`, token, 'PATCH', data, baseUrl)
+  if (response.status === 400) {
+    const body = await response.json().catch(() => null)
+    if (typeof body?.error === 'string') throw new Error(body.error)
+  }
   if (!response.ok) return responseError(response, 'Não foi possível atualizar a oferta.')
 }
 

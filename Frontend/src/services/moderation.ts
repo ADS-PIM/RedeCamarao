@@ -21,7 +21,7 @@ export type Page<T> = { rows: T[]; total: number; page: number }
 export type Filters = Record<string,string>
 export const adminApi = '/admin/moderation'
 export const labels: Record<string,string> = {
-  ATIVO:'Ativa', PAUSADO:'Pausada', REVIEW:'Em análise', DISABLED:'Desativada', RASCUNHO:'Rascunho', VENDIDO:'Vendida', EXPIRADO:'Expirada', CANCELADO:'Cancelada',
+  ATIVO:'Ativa', AGENDADO:'Agendada', PAUSADO:'Pausada', REVIEW:'Em análise', DISABLED:'Desativada', RASCUNHO:'Rascunho', VENDIDO:'Vendida', EXPIRADO:'Expirada', CANCELADO:'Cancelada',
   ACTIVE:'Ativa', SUSPENDED:'Suspensa', BANNED:'Banida', OPEN:'Aberta', RESOLVED:'Resolvida', BUYER:'Comprador', PRODUCER:'Produtor', PRIORITY:'Alta prioridade',
 }
 export const dateText = (value: string, time = false) => new Date(value).toLocaleString('pt-BR', { dateStyle:'short', ...(time && { timeStyle:'short' as const }) })

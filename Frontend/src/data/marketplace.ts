@@ -1,5 +1,5 @@
-import { getOfferState } from './products.ts'
-import { catalogSearchWords, matchesCatalogSearch, matchesCatalogFilters, normalizeSearch, validateCatalogQuantity, wholesaleMinimumKg } from './catalogFilters.ts'
+import { getOfferState } from './offerAttributes.ts'
+import { catalogSearchWords, getShrimpType, matchesCatalogSearch, matchesCatalogFilters, normalizeSearch, validateCatalogQuantity, wholesaleMinimumKg } from './catalogFilters.ts'
 import type { CatalogSelection } from './catalogFilters.ts'
 
 export type Offer = {
@@ -39,12 +39,12 @@ export function filterOffers(offers: Offer[], query: string, category: Category 
   if (selection && validateCatalogQuantity(selection)) return []
   const words = catalogSearchWords(query)
   return offers.filter(offer => {
-    const type = normalizeSearch(offer.type ?? '')
+    const type = getShrimpType(offer.type)
     const size = normalizeSearch(offer.size)
     return matchesCatalogSearch(offer, words)
       && (!selection || matchesCatalogFilters(offer, selection))
-      && (category !== 'gray' || type.includes('cinza'))
-      && (category !== 'white' || type.includes('branco'))
+      && (category !== 'gray' || type === 'gray')
+      && (category !== 'white' || type === 'white')
       && (category !== 'large' || size.includes('grande') || size.includes('large'))
       && (category !== 'bulk' || offer.weight > wholesaleMinimumKg)
       && (!region || getOfferState(offer.location) === region)

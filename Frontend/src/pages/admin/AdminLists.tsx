@@ -15,7 +15,7 @@ const descriptions = { offers:'Gerencie a publicação e a segurança das oferta
 const columns = { offers:['Oferta','Produtor','Preço','Status','Denúncias','Ações'],accounts:['Conta','Perfil','Status','Cadastro','Verificação','Ações'],history:['Data e hora','Ação','Referência','Responsável','Justificativa'] }
 const verification = (a:AccountRow) => a.status==='BANNED'?'Irregular':a.verified?'Verificada':'Sem verificação'
 const choice = (value:string):[string,string]=>[value,labels[value]]
-const offerTabs:[string,string][]=[['','Todas as ofertas'],['ATIVO','Ativas'],['REVIEW','Em análise'],['PAUSADO','Pausadas'],['DISABLED','Desativadas']]
+const offerTabs:[string,string][]=[['','Todas as ofertas'],['ATIVO','Ativas'],['AGENDADO','Agendadas'],['EXPIRADO','Expiradas'],['REVIEW','Em análise'],['PAUSADO','Pausadas'],['DISABLED','Desativadas']]
 const accountTabs:[string,string][]=[['','Todas as contas'],['BUYER','Compradores'],['PRODUCER','Produtores']]
 function exportRow(row:Row) {
   if ('title' in row) return [row.code,row.title,row.producer,formatPrice(Number(row.price)),formatQuantity(Number(row.weight)),labels[row.status],row.openReports]
@@ -68,7 +68,7 @@ export function AdminLists({section,auth,superAdmin,summary,options,version,relo
       <><button className="mod-name" onClick={()=>setDetail(row)}>{row.title}</button><small>{row.code} · {formatQuantity(Number(row.weight))}</small></>,
       row.producer,<strong>{formatPrice(Number(row.price))}/kg</strong>,<Badge status={row.status}/>,
       row.totalReports?<a className="mod-link" href={'/admin/denuncias?offerId='+row.id}>{row.openReports?row.openReports+' em aberto':'Resolvidas'}</a>:'Nenhuma',
-      <div className="mod-row-actions">{row.status==='DISABLED'&&row.accountStatus!=='ACTIVE'?<small>Conta bloqueada</small>:<button className={row.status==='DISABLED' ? 'mod-enable-text' : 'mod-disable-text'} onClick={()=>decideOffer(row,row.status==='DISABLED'?'enable':'disable')}>{row.status==='DISABLED'?'Reativar':'Desativar'}</button>}{superAdmin&&<button className="mod-danger-text" onClick={()=>decideOffer(row,'remove')}>Excluir</button>}</div>,
+      <div className="mod-row-actions">{row.status==='DISABLED'&&row.accountStatus!=='ACTIVE'?<small>Conta bloqueada</small>:<button className={row.status==='DISABLED' ? 'mod-enable-text' : 'mod-disable-text'} onClick={()=>decideOffer(row,row.status==='DISABLED'?'enable':'disable')}>{row.status==='DISABLED'?'Remover bloqueio':'Desativar'}</button>}{superAdmin&&<button className="mod-danger-text" onClick={()=>decideOffer(row,'remove')}>Excluir</button>}</div>,
     ]
     if ('email' in row) return [
       <><strong>{row.name}</strong><small>{row.email}</small></>,labels[row.profile],<Badge status={row.status}/>,dateText(row.createdAt),verification(row),
@@ -96,7 +96,7 @@ export function AdminLists({section,auth,superAdmin,summary,options,version,relo
       {history&&filters.accountId&&<p className="mod-toolbar">Histórico desta conta <button className="mod-link" onClick={()=>filter({accountId:''})}>Ver todas as contas</button></p>}
       {accounts&&filters.id&&<p className="mod-toolbar">Cadastro selecionado <button className="mod-link" onClick={()=>filter({})}>Ver todas as contas</button></p>}
       {more&&<div className="mod-toolbar"><input aria-label="Localização" placeholder="Cidade ou estado" value={filters.location||''} onChange={e=>filter({location:e.target.value})}/>
-        {offers&&<><SelectFilter label="Status da oferta" value={filters.status||''} change={status=>filter({status})} options={[['','Todos os status'],...['ATIVO','REVIEW','PAUSADO','DISABLED','VENDIDO','CANCELADO','EXPIRADO','RASCUNHO'].map(choice)]}/><label><input type="checkbox" checked={filters.reported==='true'} onChange={e=>filter({reported:String(e.target.checked)})}/> Com denúncias abertas</label></>}
+        {offers&&<><SelectFilter label="Status da oferta" value={filters.status||''} change={status=>filter({status})} options={[['','Todos os status'],...['ATIVO','AGENDADO','REVIEW','PAUSADO','DISABLED','VENDIDO','CANCELADO','EXPIRADO','RASCUNHO'].map(choice)]}/><label><input type="checkbox" checked={filters.reported==='true'} onChange={e=>filter({reported:String(e.target.checked)})}/> Com denúncias abertas</label></>}
         <button className="mod-link" onClick={()=>{setFilters({});setPage(1)}}>Limpar filtros</button></div>}
       {error&&<p role="alert" className="mod-error">{error}</p>}
       {query.data ? <><table className="mod-table"><thead><tr>{columns[section].map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead><tbody>{query.data.rows.map(row=><tr key={row.id}>{cells(row).map((cell,i)=><td data-label={columns[section][i]} key={i}>{cell}</td>)}</tr>)}</tbody></table>
