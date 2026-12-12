@@ -1,8 +1,8 @@
 # Logo da RedeCamarão
 
-- `logo-redecamarao.png`: símbolo transparente original, preservado como fonte e usado no favicon.
-- `logo-redecamarao-integrada.svg`: lockup horizontal integrado usado no cabeçalho e rodapé. O SVG inclui o símbolo original para carregar sem uma segunda requisição.
-- `logo-redecamarao-integrada.png`: renderização PNG de alta resolução da mesma composição; usada pelo publicador de marca do Cloudinary.
+- `logo-redecamarao.png` contém o símbolo da última referência de marca com fundo transparente e é usado no favicon.
+- `logo-redecamarao-integrada.svg` combina o símbolo à esquerda com o letreiro vetorial “REDE CAMARÃO” à direita. O degradê horizontal vai de `#FF3131` a `#FF914D`. O cabeçalho e o rodapé carregam o SVG em uma única requisição.
+- `logo-redecamarao-integrada.png` contém a mesma composição transparente em alta resolução para o publicador de marca do Cloudinary.
 - Republicação: `node Backend/scripts/publish-brand.cjs`. O script usa o hash da composição integrada, mantém sua proporção e transparência, verifica a URL e atualiza `src/data/brand.ts`.
 - As fotografias desta pasta são referências locais sem uso nas telas atuais.
 

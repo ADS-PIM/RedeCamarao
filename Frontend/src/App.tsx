@@ -27,7 +27,7 @@ import './App.css'
 const AdminPage = lazy(() => import('./pages/admin/AdminPage').then(module => ({ default: module.AdminPage })))
 
 function App() {
-  const { pathname, hash, handleLinkClick, navigate } = useNavigation()
+  const { pathname, handleLinkClick, navigate } = useNavigation()
   const [session, setSession] = useState<UserSession | null>(null)
   const [restoring, setRestoring] = useState(true)
   const [restoreError, setRestoreError] = useState('')
@@ -61,9 +61,6 @@ function App() {
   let accountNavigation = null
   if (session?.userType === 'PRODUCER' && producerSection) {
     accountNavigation = <AccountNavigation key={pathname} section={producerSection} producerId={session.userId} />
-  } else if (session?.userType === 'BUYER' && isAccount) {
-    const section = hash === '#salvas' ? 'saved' : hash === '#perfil' ? 'personal' : 'account'
-    accountNavigation = <AccountNavigation key={pathname + hash} section={section} />
   }
 
   useEffect(() => {
@@ -99,6 +96,12 @@ function App() {
     setRestoreError('')
     setRestoring(true)
     setRestoreAttempt(attempt => attempt + 1)
+  }
+
+  function finishRegistration(nextSession: UserSession) {
+    setRestoreError('')
+    setSession(nextSession)
+    navigate('/painel', { replace: true })
   }
 
   useEffect(() => {
@@ -140,7 +143,9 @@ function App() {
             </section>
           )}
         </main>
-      ) : isMarketplace ? <MarketplacePage profileState={accountIdentity.id === sessionUserId ? accountIdentity.state : undefined} /> : offerId ? <OfferPage key={offerId} offerId={offerId} session={session} auth={withSession} restoring={restoring} navigate={navigate} /> : isProducts ? <ProductsPage key={window.location.search} /> : producerId ? <ProducerProfilePage key={producerId} producerId={producerId} auth={withSession} session={session} restoring={restoring} /> : isProducers ? <ProducersPage /> : isLogin ? (session && !(staffLogin && session.userType !== 'ADMIN') ? null : <LoginPage restoring={restoring} onSessionChange={value => { setRestoreError(''); setSession(value) }} returnTo={returnAfterAuth ?? undefined} />) : isRegister ? <RegisterPage returnTo={returnAfterAuth ?? undefined} /> : isAccount ? <AccountPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : (
+      ) : isMarketplace ? <MarketplacePage profileState={accountIdentity.id === sessionUserId ? accountIdentity.state : undefined} /> : offerId ? <OfferPage key={offerId} offerId={offerId} session={session} auth={withSession} restoring={restoring} navigate={navigate} /> : isProducts ? <ProductsPage key={window.location.search} /> : producerId ? <ProducerProfilePage key={producerId} producerId={producerId} auth={withSession} session={session} restoring={restoring} /> : isProducers ? <ProducersPage /> : isLogin ? (session && !(staffLogin && session.userType !== 'ADMIN') ? null : <LoginPage restoring={restoring} onSessionChange={value => { setRestoreError(''); setSession(value) }} returnTo={returnAfterAuth ?? undefined} />) : isRegister ? (
+        <RegisterPage restoring={restoring} onRegistered={finishRegistration} returnTo={returnAfterAuth ?? undefined} />
+      ) : isAccount ? <AccountPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : (
         <main id="main-content" className="unavailable-page container">
           <h1>Esta página ainda não está disponível.</h1>
           <p>Você já pode criar sua conta na RedeCamarão.</p>

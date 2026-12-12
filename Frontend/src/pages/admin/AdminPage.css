@@ -3,16 +3,6 @@
   grid-template-columns:clamp(164px,14vw,210px) minmax(0,1fr); align-items:start;
   gap:clamp(16px,2vw,28px); padding-block:24px 64px;
 }
-.mod-sidebar { position:sticky; top:98px; background:var(--navy); color:var(--on-dark); border-radius:14px; padding:12px 8px 8px; }
-.mod-sidebar-heading { display:flex; align-items:center; gap:9px; padding:4px 8px 13px; margin-bottom:7px; border-bottom:1px solid rgb(255 255 255 / 18%); font-size:15px; }
-.mod-sidebar-heading > .portal-icon { width:1.15em; height:1.15em; color:var(--coral); }
-.mod-menu { display:none; }
-.mod-nav { display:grid; gap:4px; }
-.mod-nav a { display:flex; align-items:center; gap:9px; min-height:42px; padding:8px 10px; border-radius:8px; font-size:14px; font-weight:650; }
-.mod-nav .portal-icon { width:1.1em; height:1.1em; flex:none; }
-.mod-nav a:hover { background:rgb(255 255 255 / 10%); }
-.mod-nav a[aria-current=page] { background:var(--cream); color:var(--navy); box-shadow:inset 3px 0 var(--coral); }
-.mod-sidebar :focus-visible { outline:2px solid var(--coral); outline-offset:1px; }
 .mod-dialog-heading,.mod-actions,.mod-row-actions,.mod-toolbar,.mod-pages,.mod-member,.mod-security,.mod-search { display:flex; align-items:center; gap:12px; }
 .mod-content { display:grid; min-width:0; gap:clamp(16px,2vw,28px); }
 .mod-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; padding-block:6px; }
@@ -143,9 +133,9 @@
 }
 @media (max-width:900px) {
   .mod-layout.container { grid-template-columns:minmax(0,1fr); }
-  .mod-sidebar { position:static; padding:8px; }
-  .mod-sidebar-heading { padding:0 4px; margin:0; border:0; }
-  .mod-menu { display:grid; place-items:center; width:42px; height:42px; margin-left:auto; border:1px solid rgb(255 255 255 / 30%); border-radius:8px; background:transparent; color:var(--on-dark); }
+  .mod-sidebar { position:static; max-height:none; overflow:visible; padding:8px; }
+  .mod-sidebar .sidebar-heading { padding:0 4px; margin:0; border:0; }
+  .mod-menu { display:inline-flex; width:42px; height:42px; }
   .mod-nav { display:none; }
   .mod-sidebar.is-open .mod-nav { display:grid; margin-top:8px; }
 }

@@ -10,6 +10,7 @@ import { AdminLists } from './AdminLists'
 import { AdminReports } from './AdminReports'
 import { ModerationDialog, type Decision } from './ModerationDialog'
 import { TeamDialog } from './TeamDialog'
+import '../../components/SidebarNavigation.css'
 import './AdminPage.css'
 
 const sections = [
@@ -35,12 +36,12 @@ export function AdminPage({pathname,auth,session,onNameSaved}:{pathname:string;a
   const props={auth,superAdmin,version,reload,decide:(d:Decision)=>{setSuccess('');setDecision(d)}}
   const available=sections.filter(s=>superAdmin||s.id!=='accounts')
   return <main className="mod-layout container" id="main-content">
-    <div className={'mod-sidebar'+(menuOpen?' is-open':'')}>
-      <div className="mod-sidebar-heading">
+    <div className={'sidebar-panel mod-sidebar'+(menuOpen?' is-open':'')}>
+      <div className="sidebar-heading">
         <Icon name="shield"/><strong>Administração</strong>
-        <button type="button" className="mod-menu" aria-label={menuOpen?'Fechar menu administrativo':'Abrir menu administrativo'} aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={()=>setMenuOpen(open=>!open)}><Icon name={menuOpen?'close':'menu'}/></button>
+        <button type="button" className="sidebar-toggle mod-menu" aria-label={menuOpen?'Fechar menu administrativo':'Abrir menu administrativo'} aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={()=>setMenuOpen(open=>!open)}><Icon name={menuOpen?'close':'menu'}/></button>
       </div>
-      <nav id="admin-navigation" className="mod-nav" aria-label="Administração">{available.map(s=><a key={s.id} href={s.url} aria-current={section?.id===s.id?'page':undefined} onClick={()=>setMenuOpen(false)}><Icon name={s.icon}/>{s.title}</a>)}</nav>
+      <nav id="admin-navigation" className="sidebar-links mod-nav" aria-label="Administração">{available.map(s=><a key={s.id} href={s.url} aria-current={section?.id===s.id?'page':undefined} onClick={()=>setMenuOpen(false)}><Icon name={s.icon}/>{s.title}</a>)}</nav>
     </div>
     <div className="mod-content">{success&&<p className="mod-success" role="status"><Icon name="check"/>{success}</p>}
     {!section?<h1>Página não encontrada</h1>:section.id==='accounts'&&!superAdmin?<section className="mod-panel"><h1>Acesso restrito</h1><p>Somente administradores podem gerenciar contas.</p></section>:

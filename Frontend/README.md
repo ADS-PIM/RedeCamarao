@@ -49,7 +49,7 @@ Interface em React, TypeScript e Vite. O marketplace está disponível em `/` e 
 
 ## Painel do produtor
 
-- `/painel` mostra indicadores, até três ofertas recentes e os dados do perfil. Os botões levam ao cadastro com fotos ou à página de gerenciamento. Na conta do comprador, o menu lateral reúne Minha conta, Ofertas salvas, Dados pessoais e Explorar ofertas. No celular, essas opções abrem pelo botão “Menu do comprador”.
+- No painel do produtor, os indicadores, até três ofertas recentes e os dados do perfil acompanham os links para cadastrar e gerenciar ofertas. O painel do comprador reúne as ofertas salvas e os dados pessoais em uma coluna. O menu da conta no cabeçalho dá acesso ao perfil e à opção de sair.
 - `/painel/ofertas` é a página **Minhas ofertas**, com abas Todas, Ativas, Pausadas, Rascunhos e Encerradas quando houver, contagens reais, busca sem acentos por nome/código, ordenação e paginação de seis itens. No celular, as linhas viram cartões.
 - A lista usa a capa cadastrada, com fallback identificado como ilustrativo, e a data real de atualização. `GET /offer/user/:userId` retorna `updatedAt` e `coverPhoto` e exige o ID do dono do token. Rascunhos são omitidos da busca geral e suas fotos são restritas ao dono.
 - Pausar, ativar e remover usam confirmação em diálogo nativo. A seleção da página permite pausar ofertas ativas em lote. Duplicar abre o cadastro com campos copiados e novas datas; as fotos do novo lote devem ser adicionadas.
@@ -57,7 +57,7 @@ Interface em React, TypeScript e Vite. O marketplace está disponível em `/` e 
 
 ## Cadastro e edição de ofertas
 
-- “Editar” no painel abre `/painel/ofertas/:id/editar` e carrega as ofertas da própria conta de produtor. O cabeçalho mantém os links do marketplace. O menu lateral reúne Painel, Minhas ofertas e Perfil público, com Minhas ofertas selecionada durante a edição e o cadastro. Em telas menores, o botão “Menu do produtor” expande essas opções.
+- “Editar” no painel abre `/painel/ofertas/:id/editar` e carrega as ofertas da própria conta de produtor. O cabeçalho mantém os links do marketplace. O menu lateral reúne Painel, Minhas ofertas e Perfil público, com Minhas ofertas selecionada durante a edição e o cadastro. Em telas menores, o botão “Abrir menu da conta” expande essas opções.
 - “Cadastrar nova oferta” abre `/painel/ofertas/nova`, usando o mesmo formulário, galeria e prévia da edição. Cidade e estado começam com a localização do produtor; após o sucesso, a edição da nova oferta é aberta sem recarregar o documento.
 - Formulário com fotos, título, descrição, tipo, tamanho, preço em formato brasileiro, quantidades mínima/máxima, cidade, estado e disponibilidade. A validação mantém os campos preenchidos e destaca o primeiro erro. A prévia reflete os dados locais e a capa escolhida, sem gravar.
 - Até cinco fotos JPG/PNG de até 10 MB cada, com seleção de capa e remoção antes de salvar. O indicador de preenchimento verifica cinco critérios objetivos; não avalia nitidez ou qualidade visual das fotos.
@@ -99,7 +99,7 @@ os ícones de camarão, o conteúdo e a organização dos formulários são mant
 A Feira do Agricultor foi usada como referência de organização: estilos próximos dos componentes, cores compartilhadas, conteúdo com largura máxima e grids que se adaptam à tela. A identidade azul da RedeCamarão permanece como base para as próximas telas.
 
 - O container compartilhado ocupa 89% da tela, com largura máxima de 1800px, mantendo logo e ações próximos às laterais como no wireframe. As cores e o contraste dos textos secundários ficam em `src/index.css`.
-- O header concentra seus estilos em `components/Header.css`: área interna de 80px no desktop e 64px até 1000px, logo de 24px e botões de pelo menos 44px. As páginas não devem sobrescrever essas medidas. O menu móvel abre sobre o conteúdo e fecha por Escape, clique fora ou navegação.
+- O cabeçalho mantém a marca horizontal e uma área interna de 80px no desktop e 64px até 1240px. Os botões têm alvos de pelo menos 44px. O menu móvel fecha por Escape, clique fora ou navegação. Com o submenu da conta aberto, Escape o fecha e devolve o foco ao botão da conta.
 - O marketplace usa títulos fluidos, categorias em 5/3/2/1 colunas e ofertas em 4/2/1 colunas. Em telas de até 600px, o botão de busca fica abaixo do campo; o texto do campo mantém 16px para leitura em celulares.
 - A busca e os atalhos respeitam a preferência de movimento reduzido. Os estados de carregamento e erro não apresentam contagens de ofertas como se os dados já estivessem disponíveis.
 - O cadastro tem largura máxima própria de 1200px, com título de até 44px e formulário proporcional, sem alterar a largura do header. Até 1000px, o conteúdo passa para uma coluna.
@@ -123,7 +123,7 @@ Em desenvolvimento, o frontend usa automaticamente `http://localhost:3001`, inde
 - Etapa 2: telefone opcional e localidade preenchida com cidade e estado; os dois campos de localidade podem ficar vazios, mas devem ser informados juntos.
 - Validações ao sair do campo e ao continuar; campos já visitados atualizam o feedback durante a edição.
 - Envio para `POST /users/register`, com `BUYER`/`PRODUCER`, documento/telefones normalizados e localidade no formato `Cidade, UF`. Confirmação de senha e aceite não são enviados ao DTO.
-- Sucesso exibido somente após resposta HTTP 201. Nenhum dado de cadastro é salvo no armazenamento do navegador.
+- Depois da resposta HTTP 201, o cadastro inicia a sessão e abre `/painel`. Se o acesso automático falhar, a conta permanece criada e o formulário oferece um link para entrar. Nenhum dado de cadastro é salvo no armazenamento do navegador.
 
 ## Login
 

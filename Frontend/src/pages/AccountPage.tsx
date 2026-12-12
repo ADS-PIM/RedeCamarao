@@ -188,12 +188,11 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
     <main id="main-content" className={`account-main${profile.userType === 'PRODUCER' ? ' producer-account' : ''}`}>
       <div className="container account-container">
         <section className="account-welcome">
-          <div><p className="account-eyebrow">{profile.userType === 'PRODUCER' ? 'PAINEL DO PRODUTOR' : 'PERFIL DO COMPRADOR'}</p>
+          <div>
             <h1>Olá, {profile.name}!</h1>
-            <p>{profile.userType === 'PRODUCER' ? 'Acompanhe e atualize suas ofertas publicadas.' : 'Encontre ofertas salvas e mantenha seus dados atualizados para comprar com mais facilidade.'}</p></div>
-          {profile.userType === 'PRODUCER' ? <a className="button button-primary account-create" href={newOfferHref}><Icon name="plus" />Cadastrar nova oferta</a> : <button type="button" className="button button-secondary account-logout" onClick={logout} disabled={loggingOut}>
-            {loggingOut ? 'Saindo...' : 'Sair da conta'}
-          </button>}
+            <p>{profile.userType === 'PRODUCER' ? 'Acompanhe e atualize suas ofertas publicadas.' : 'Encontre ofertas salvas e mantenha seus dados atualizados para comprar com mais facilidade.'}</p>
+          </div>
+          {profile.userType === 'PRODUCER' && <a className="button button-primary account-create" href={newOfferHref}><Icon name="plus" />Cadastrar nova oferta</a>}
         </section>
 
         <ModerationNotifications auth={withSession}/>

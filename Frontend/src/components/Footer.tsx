@@ -8,7 +8,7 @@ export function Footer() {
       <div className="container footer-inner">
         <div className="footer-main">
           <div className="footer-about">
-            <a href="/" className="footer-brand" aria-label="RedeCamarão — página inicial"><Brand /></a>
+            <a href="/" className="footer-brand" aria-label="Rede Camarão — página inicial"><Brand /></a>
             <p className="footer-description">Aproximamos compradores e produtores de camarão. A negociação e o pagamento acontecem diretamente entre as partes.</p>
           </div>
           <nav className="footer-quick-menu" aria-labelledby="footer-menu-title">

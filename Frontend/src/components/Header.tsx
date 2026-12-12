@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { Avatar } from './Avatar'
 import { Brand } from './Brand'
@@ -10,6 +10,12 @@ export function Header({ pending = false, authenticated = false, marketplace = f
   const [headerHidden, setHeaderHidden] = useState(() => window.scrollY > (window.innerWidth <= 1240 ? 64 : 80))
   const headerRef = useRef<HTMLElement>(null)
   const menuToggleRef = useRef<HTMLButtonElement>(null)
+  const accountMenuRef = useRef<HTMLDetailsElement>(null)
+
+  const closeMenus = useCallback(() => {
+    setMenuOpen(false)
+    if (accountMenuRef.current) accountMenuRef.current.open = false
+  }, [])
 
   useLayoutEffect(() => {
     let previousY = Math.max(0, window.scrollY)
@@ -37,49 +43,33 @@ export function Header({ pending = false, authenticated = false, marketplace = f
 
   useEffect(() => {
     const mobileViewport = window.matchMedia('(max-width: 1240px)')
-    const handleViewportChange = (event: MediaQueryListEvent) => {
-      if (!event.matches) setMenuOpen(false)
-    }
-    const closeMenu = () => {
-      setMenuOpen(false)
-      const accountMenu = headerRef.current?.querySelector<HTMLDetailsElement>('.header-account-menu')
-      if (accountMenu) accountMenu.open = false
-    }
-    const dismissAccountMenu = (event: Event) => {
-      const accountMenu = headerRef.current?.querySelector<HTMLDetailsElement>('.header-account-menu[open]')
-      if (!accountMenu) return
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== 'Escape') return
-        accountMenu.querySelector<HTMLElement>('summary')?.focus()
-      } else if (event.target instanceof Node && accountMenu.contains(event.target)) return
-      accountMenu.open = false
-    }
-
-    mobileViewport.addEventListener('change', handleViewportChange)
-    window.addEventListener('popstate', closeMenu)
-    document.addEventListener('pointerdown', dismissAccountMenu)
-    document.addEventListener('keydown', dismissAccountMenu)
+    mobileViewport.addEventListener('change', closeMenus)
+    window.addEventListener('popstate', closeMenus)
     return () => {
-      mobileViewport.removeEventListener('change', handleViewportChange)
-      window.removeEventListener('popstate', closeMenu)
-      document.removeEventListener('pointerdown', dismissAccountMenu)
-      document.removeEventListener('keydown', dismissAccountMenu)
+      mobileViewport.removeEventListener('change', closeMenus)
+      window.removeEventListener('popstate', closeMenus)
     }
-  }, [])
+  }, [closeMenus])
 
   useEffect(() => {
-    if (!menuOpen) return
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+
+      const accountMenu = accountMenuRef.current
+      if (accountMenu?.open) {
+        accountMenu.open = false
+        accountMenu.querySelector('summary')?.focus()
+      } else if (menuOpen) {
         setMenuOpen(false)
         menuToggleRef.current?.focus()
       }
     }
     const handlePointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
-        setMenuOpen(false)
-      }
+      if (!(event.target instanceof Node)) return
+
+      const accountMenu = accountMenuRef.current
+      if (accountMenu?.open && !accountMenu.contains(event.target)) accountMenu.open = false
+      if (menuOpen && !headerRef.current?.contains(event.target)) setMenuOpen(false)
     }
 
     document.addEventListener('keydown', handleKeyDown)
@@ -90,38 +80,48 @@ export function Header({ pending = false, authenticated = false, marketplace = f
     }
   }, [menuOpen])
 
+  async function handleLogout() {
+    setLogoutError('')
+    try {
+      await onLogout?.()
+      closeMenus()
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'Não foi possível sair agora.')
+    }
+  }
+
   return (
     <header ref={headerRef} onFocusCapture={() => setHeaderHidden(false)} className={`site-header${headerHidden ? ' is-scroll-hidden' : ''}`}>
       <div className="container header-inner">
-        <a href="/" className="brand" aria-label="RedeCamarão — início" onClick={() => setMenuOpen(false)}><Brand /></a>
+        <a href="/" className="brand" aria-label="Rede Camarão — início" onClick={closeMenus}><Brand /></a>
         {!pending && authenticated && administrator && adminArea && <span className="header-role">{moderator ? 'Moderador' : 'Administrador'}</span>}
-        <button ref={menuToggleRef} className="menu-toggle" type="button" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="main-navigation" aria-expanded={menuOpen} disabled={pending} onClick={() => setMenuOpen(open => !open)}>
+        <button ref={menuToggleRef} className="menu-toggle" type="button" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="main-navigation" aria-expanded={menuOpen} disabled={pending} onClick={menuOpen ? closeMenus : () => setMenuOpen(true)}>
           <Icon name={menuOpen ? 'close' : 'menu'} />
         </button>
         <div id="main-navigation" aria-busy={pending} inert={pending} className={`header-navigation${pending ? ' is-pending' : ''} ${menuOpen ? 'is-open' : ''}`}>
           <nav aria-label="Navegação principal">
-            <a href="/marketplace" aria-current={marketplace ? 'page' : undefined} onClick={() => setMenuOpen(false)}>Marketplace</a>
-            <a href="/produtos" aria-current={products ? 'page' : undefined} onClick={() => setMenuOpen(false)}>Ofertas</a>
-            <a href="/produtores" aria-current={producers ? 'page' : undefined} onClick={() => setMenuOpen(false)}>Produtores</a>
-            {administrator && <a href="/admin" aria-current={adminArea ? 'page' : undefined} onClick={() => setMenuOpen(false)}>Área administrativa</a>}
+            <a href="/marketplace" aria-current={marketplace ? 'page' : undefined} onClick={closeMenus}>Marketplace</a>
+            <a href="/produtos" aria-current={products ? 'page' : undefined} onClick={closeMenus}>Ofertas</a>
+            <a href="/produtores" aria-current={producers ? 'page' : undefined} onClick={closeMenus}>Produtores</a>
+            {administrator && <a href="/admin" aria-current={adminArea ? 'page' : undefined} onClick={closeMenus}>Área administrativa</a>}
           </nav>
           <div className="header-actions">
-            {authenticated ? <details className="header-account-menu">
+            {authenticated ? <details ref={accountMenuRef} className="header-account-menu">
               <summary className="header-account" aria-label={administrator ? 'Menu da conta administrativa' : 'Menu da conta'}>
                 <Avatar className="header-avatar" src={profilePicture} fallback={administrator ? 'shield' : producer ? 'farm' : 'bag'} />
                 <span>{accountName || 'Minha conta'}</span>
                 <Icon name="chevron" className="header-account-chevron" />
               </summary>
-              <div className="header-account-options" onClick={event => { if ((event.target as HTMLElement).closest('a')) { event.currentTarget.closest('details')?.removeAttribute('open'); setMenuOpen(false) } }}>
-                <a href={administrator ? '/admin/perfil' : '/painel#perfil'}>Acessar perfil</a>
-                <button type="button" className="header-logout" disabled={loggingOut} onClick={() => { setLogoutError(''); void onLogout?.().catch(error => setLogoutError(error instanceof Error ? error.message : 'Não foi possível sair agora.')) }}><Icon name="logout" />{loggingOut ? 'Saindo...' : 'Sair da conta'}</button>
+              <div className="header-account-options">
+                <a href={administrator ? '/admin/perfil' : '/painel#perfil'} onClick={closeMenus}>Acessar perfil</a>
+                <button type="button" className="header-logout" disabled={loggingOut} onClick={handleLogout}><Icon name="logout" />{loggingOut ? 'Saindo...' : 'Sair da conta'}</button>
                 {logoutError && <p className="header-logout-error" role="alert">{logoutError}</p>}
               </div>
-            </details> : authenticated ? <a className="button button-primary" href="/painel" onClick={() => setMenuOpen(false)}>Minha conta</a> : onRetrySession ? (
+            </details> : onRetrySession ? (
               <button type="button" className="button button-primary" onClick={onRetrySession}>Tentar recuperar sessão</button>
             ) : <>
-              <a className="login-link" href="/entrar" onClick={() => setMenuOpen(false)}>Entrar</a>
-              <a className="button button-primary" href="/registro" onClick={() => setMenuOpen(false)}>Criar conta</a>
+              <a className="login-link" href="/entrar" onClick={closeMenus}>Entrar</a>
+              <a className="button button-primary" href="/registro" onClick={closeMenus}>Criar conta</a>
             </>}
           </div>
         </div>

@@ -1,9 +1,19 @@
-﻿.app-shell { min-height: 100svh; display: flex; flex-direction: column; }
+﻿.app-shell {
+  --header-inner-height: 80px;
+  --visible-header-height: calc(var(--header-inner-height) + 1px);
+  --header-motion-duration: .18s;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.app-shell:has(> .site-header.is-scroll-hidden:not(:focus-within)) { --visible-header-height: 0px; }
+@media (max-width: 1240px) { .app-shell { --header-inner-height: 64px; } }
+@media (prefers-reduced-motion: reduce) { .app-shell { --header-motion-duration: 0s; } }
 .app-shell > main { flex: 1; }
 .app-shell > main:focus { outline: none; }
 .app-shell.account-shell {
   display: grid;
-  grid-template-columns: clamp(180px, 15vw, 240px) minmax(0, 1fr);
+  grid-template-columns: clamp(180px, 14vw, 220px) minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   grid-template-areas: "header header" "sidebar content" "footer footer";
 }

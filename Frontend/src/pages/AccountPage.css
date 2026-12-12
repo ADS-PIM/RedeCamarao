@@ -8,11 +8,11 @@
 .account-welcome { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 4px 8px; }
 .account-welcome > div { min-width: 0; }
 .account-eyebrow { color: var(--primary); font-size: 12px; font-weight: 700; letter-spacing: .4px; }
-.account-welcome h1 { margin-top: 8px; font-size: clamp(28px, 3vw, 42px); line-height: 1.25; letter-spacing: -.8px; overflow-wrap: anywhere; }
-.account-welcome p:not(.account-eyebrow) { margin-top: 12px; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.account-welcome h1 { font-size: clamp(28px, 3vw, 42px); line-height: 1.25; letter-spacing: -.8px; overflow-wrap: anywhere; }
+.account-welcome p { margin-top: 12px; color: var(--muted); font-size: 16px; line-height: 1.6; }
 .account-main .button { min-height: 46px; padding: 11px 18px; border-radius: 8px; gap: 8px; font-size: 14px; }
 .account-main .button svg { width: 19px; height: 19px; }
-.account-create, .account-logout { flex: 0 0 auto; }
+.account-create { flex: 0 0 auto; }
 .account-create > span { font-size: 26px; font-weight: 400; line-height: .7; }
 .account-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .account-metrics article { min-width: 0; display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }

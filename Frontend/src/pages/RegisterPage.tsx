@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FormField } from '../components/FormField'
 import { Icon } from '../components/Icon'
+import { loginRegisteredUser, type UserSession } from '../services/auth'
 import { registerUser } from '../services/registration'
 import { accessFields, brazilianStates, contactFields, formatDocument, formatPhone, validateRegistration } from '../utils/registration'
 import type { FieldName, RegistrationData } from '../utils/registration'
@@ -9,15 +10,22 @@ import './RegisterPage.css'
 
 const initialData: RegistrationData = { name: '', document: '', email: '', password: '', confirmPassword: '', terms: false, phone: '', city: '', state: '' }
 
-export function RegisterPage({ returnTo }: { returnTo?: string } = {}) {
+type Props = {
+  restoring: boolean
+  onRegistered: (session: UserSession) => void
+  returnTo?: string
+}
+
+export function RegisterPage({ restoring, onRegistered, returnTo }: Props) {
   const [step, setStep] = useState(1)
   const [profile, setProfile] = useState<'BUYER' | 'PRODUCER'>('BUYER')
   const [data, setData] = useState(initialData)
   const [touched, setTouched] = useState<Partial<Record<keyof RegistrationData, boolean>>>({})
   const [submitting, setSubmitting] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [accountCreated, setAccountCreated] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const pending = useRef(false)
   const errors = validateRegistration(data)
   const loginHref = returnTo ? `/entrar?returnTo=${encodeURIComponent(returnTo)}` : '/entrar'
 
@@ -44,7 +52,7 @@ export function RegisterPage({ returnTo }: { returnTo?: string } = {}) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (pending.current || (restoring && step === 2)) return
     const fields = step === 1 ? accessFields : [...accessFields, ...contactFields]
     setTouched(current => ({ ...current, ...Object.fromEntries(fields.map(field => [field, true])) }))
     const firstError = fields.find(field => errors[field])
@@ -54,16 +62,21 @@ export function RegisterPage({ returnTo }: { returnTo?: string } = {}) {
       return
     }
     if (step === 1) { moveToStep(2); return }
+    pending.current = true
     setSubmitting(true)
     setSubmitError('')
+    let created = false
     try {
       await registerUser(data, profile)
-      setSuccess(true)
+      created = true
+      setAccountCreated(true)
       setData(initialData)
-      requestAnimationFrame(() => headingRef.current?.focus())
+      onRegistered(await loginRegisteredUser(data))
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Não foi possível criar sua conta. Tente novamente.')
+      if (created) requestAnimationFrame(() => headingRef.current?.focus())
+      else setSubmitError(error instanceof Error ? error.message : 'Não foi possível criar sua conta. Tente novamente.')
     } finally {
+      pending.current = false
       setSubmitting(false)
     }
   }
@@ -89,12 +102,16 @@ export function RegisterPage({ returnTo }: { returnTo?: string } = {}) {
         </aside>
 
         <section className="registration-card" aria-label="Formulário de cadastro">
-          {success ? (
+          {accountCreated ? (
             <div className="registration-success" role="status">
               <Icon name="check" />
               <h2 ref={headingRef} tabIndex={-1}>Conta criada com sucesso!</h2>
-              <p>Seu cadastro foi concluído. Agora você pode entrar com seu e-mail e senha.</p>
-              <a className="button button-primary" href={loginHref}>Entrar</a>
+              {submitting ? <p>Estamos iniciando sua sessão para abrir seu painel.</p> : (
+                <>
+                  <p>Seu cadastro foi concluído. Entre com seu e-mail e senha para acessar seu painel.</p>
+                  <a className="button button-primary" href="/entrar">Entrar</a>
+                </>
+              )}
             </div>
           ) : (
             <form onSubmit={submit} noValidate aria-busy={submitting}>
@@ -159,7 +176,7 @@ export function RegisterPage({ returnTo }: { returnTo?: string } = {}) {
               {submitError && <div className="submit-error" role="alert"><Icon name="info" /><p>{submitError}</p></div>}
               <div className="form-actions">
                 {step === 1 ? <a className="existing-account" href={loginHref}>Já tem conta? <span>Entrar</span></a> : <button className="button button-secondary" type="button" disabled={submitting} onClick={() => moveToStep(1)}>Voltar</button>}
-                <button className="button button-primary continue-button" type="submit" disabled={submitting}><Icon name="arrow" />{step === 1 ? 'Continuar' : submitting ? 'Criando conta...' : 'Criar conta'}</button>
+                <button className="button button-primary continue-button" type="submit" disabled={submitting || (restoring && step === 2)}><Icon name="arrow" />{step === 1 ? 'Continuar' : restoring ? 'Verificando sessão...' : submitting ? 'Criando conta...' : 'Criar conta'}</button>
               </div>
             </form>
           )}
