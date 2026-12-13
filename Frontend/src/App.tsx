@@ -24,6 +24,7 @@ import { fetchMyProfile } from './services/account'
 import { getOfferState } from './data/offerAttributes'
 import './App.css'
 
+const LegalPage = lazy(() => import('./pages/LegalPage'))
 const AdminPage = lazy(() => import('./pages/admin/AdminPage').then(module => ({ default: module.AdminPage })))
 
 function App() {
@@ -39,6 +40,8 @@ function App() {
     setAccountIdentity({ id: session?.userId ?? '', name, profilePicture, state: getOfferState(location ?? '') ?? undefined }), [session?.userId])
   const withSession = useAuthenticatedAction(session, setSession)
   const sessionUserId = session?.userId
+  const isPrivacy = ['/privacidade', '/privacidade/'].includes(pathname)
+  const legalTitle = isPrivacy ? 'Política de Privacidade' : ['/termos', '/termos/'].includes(pathname) ? 'Termos de Uso' : null
   const isMarketplace = ['/', '/marketplace', '/marketplace/'].includes(pathname)
   const isProducts = ['/produtos', '/produtos/'].includes(pathname)
   const requestedReturnTo = new URLSearchParams(window.location.search).get('returnTo')
@@ -79,8 +82,8 @@ function App() {
   }
 
   useEffect(() => {
-    document.title = `${isNewOffer ? 'Cadastrar oferta' : isMyOffers ? 'Minhas ofertas' : editingOfferId ? 'Editar oferta' : isAdminArea ? 'Área administrativa' : isMarketplace ? 'Marketplace' : offerId ? 'Oferta de camarão' : isProducts ? 'Produtos' : producerId ? 'Produtor' : isProducers ? 'Produtores' : isRegister ? 'Criar conta' : isLogin ? 'Entrar' : isAccount ? 'Minha conta' : 'Página indisponível'} | RedeCamarão`
-  }, [isMarketplace, isProducts, offerId, isProducers, producerId, isRegister, isLogin, isAccount, isAdminArea, editingOfferId, isNewOffer, isMyOffers])
+    document.title = `${legalTitle ?? (isNewOffer ? 'Cadastrar oferta' : isMyOffers ? 'Minhas ofertas' : editingOfferId ? 'Editar oferta' : isAdminArea ? 'Área administrativa' : isMarketplace ? 'Marketplace' : offerId ? 'Oferta de camarão' : isProducts ? 'Produtos' : producerId ? 'Produtor' : isProducers ? 'Produtores' : isRegister ? 'Criar conta' : isLogin ? 'Entrar' : isAccount ? 'Minha conta' : 'Página indisponível')} | RedeCamarão`
+  }, [legalTitle, isMarketplace, isProducts, offerId, isProducers, producerId, isRegister, isLogin, isAccount, isAdminArea, editingOfferId, isNewOffer, isMyOffers])
 
   useEffect(() => {
     let active = true
@@ -143,6 +146,10 @@ function App() {
             </section>
           )}
         </main>
+      ) : legalTitle ? (
+        <Suspense fallback={<main id="main-content" className="container account-status" role="status">Carregando documento…</main>}>
+          <LegalPage title={legalTitle} isPrivacy={isPrivacy} />
+        </Suspense>
       ) : isMarketplace ? <MarketplacePage profileState={accountIdentity.id === sessionUserId ? accountIdentity.state : undefined} /> : offerId ? <OfferPage key={offerId} offerId={offerId} session={session} auth={withSession} restoring={restoring} navigate={navigate} /> : isProducts ? <ProductsPage key={window.location.search} /> : producerId ? <ProducerProfilePage key={producerId} producerId={producerId} auth={withSession} session={session} restoring={restoring} /> : isProducers ? <ProducersPage /> : isLogin ? (session && !(staffLogin && session.userType !== 'ADMIN') ? null : <LoginPage restoring={restoring} onSessionChange={value => { setRestoreError(''); setSession(value) }} returnTo={returnAfterAuth ?? undefined} />) : isRegister ? (
         <RegisterPage restoring={restoring} onRegistered={finishRegistration} returnTo={returnAfterAuth ?? undefined} />
       ) : isAccount ? <AccountPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : (
