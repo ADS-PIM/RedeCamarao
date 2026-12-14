@@ -81,14 +81,20 @@ export async function fetchMyProfile(token: string, baseUrl = apiBaseUrl): Promi
 
 export async function updateMyProfile(token: string, data: ProfileUpdate, baseUrl = apiBaseUrl): Promise<void> {
   const response = await request('/users/me', token, 'PATCH', data, baseUrl)
+  if (response.status === 409) throw new Error('Este e-mail já está em uso. Informe outro e-mail.')
+  if (response.status === 400) throw new Error('Confira os dados do perfil. Informe um nome, um e-mail válido e, se preencher o telefone, inclua o DDD.')
   if (!response.ok) return responseError(response, 'Não foi possível atualizar o perfil.')
 }
 
 export async function saveProfilePhoto(token: string, data: string | null, baseUrl = apiBaseUrl): Promise<string | null> {
   const response = await request('/users/me/photo', token, 'PUT', { data }, baseUrl, 90000)
   if (!response.ok) {
-    if (response.status === 413) throw new Error('Escolha uma foto JPG ou PNG de até 10 MB.')
-    if (response.status === 400) throw new Error('A foto não é válida. Use JPG ou PNG de até 10 MB.')
+    if (response.status === 413) throw new Error('O envio excedeu o limite. Escolha uma foto menor.')
+    if (response.status === 400) throw new Error('A foto não é válida. Escolha outra imagem JPG, PNG ou WebP.')
+    if (response.status === 503) {
+      const result = await response.json().catch(() => null)
+      throw new Error(typeof result?.error === 'string' ? result.error : 'O envio da foto está temporariamente indisponível. Tente novamente.')
+    }
     return responseError(response, 'Não foi possível salvar a foto de perfil. Tente novamente.')
   }
   const result = await response.json().catch(() => null)
@@ -138,7 +144,7 @@ function readEditorPhotos(data: unknown): EditorPhoto[] {
 export async function saveEditedOffer(token: string, id: string, data: ReturnType<typeof editorPayload>, baseUrl = apiBaseUrl): Promise<EditorPhoto[]> {
   const response = await request(`/offer/${encodeURIComponent(id)}/editor`, token, 'PUT', data, baseUrl, 90000)
   if (!response.ok) {
-    if (response.status === 413) throw new Error('As fotos excedem o limite de envio. Use até 5 imagens de 10 MB cada.')
+    if (response.status === 413) throw new Error('O envio excedeu o limite. Ajuste as fotos novamente e tente salvar.')
     if (response.status === 400 || response.status === 503) {
       const result = await response.json().catch(() => null)
       throw new Error(typeof result?.error === 'string' ? result.error : response.status === 503 ? 'O envio das fotos está temporariamente indisponível. Tente novamente.' : 'Confira os campos da oferta.')
@@ -152,7 +158,7 @@ export async function saveEditedOffer(token: string, id: string, data: ReturnTyp
 export async function createOfferWithPhotos(token: string, data: ReturnType<typeof editorPayload> & { sourceOfferId?: string }, baseUrl = apiBaseUrl): Promise<{ id: string; photos: EditorPhoto[] }> {
   const response = await request('/offer/editor', token, 'POST', data, baseUrl, 90000)
   if (!response.ok) {
-    if (response.status === 413) throw new Error('Use até 5 fotos de 10 MB cada.')
+    if (response.status === 413) throw new Error('O envio excedeu o limite. Ajuste as fotos novamente e tente salvar.')
     if (response.status === 400 || response.status === 503) {
       const result = await response.json().catch(() => null)
       throw new Error(typeof result?.error === 'string' ? result.error : response.status === 503 ? 'O envio das fotos está temporariamente indisponível. Tente novamente.' : 'Confira os campos da oferta.')

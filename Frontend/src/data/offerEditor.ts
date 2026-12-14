@@ -12,7 +12,7 @@ export type OfferEditorValues = {
   startDate: string; endDate: string; available: boolean
   priceUnit: WeightUnit; weightUnit: WeightUnit; minimumQuantityUnit: WeightUnit; maximumQuantityUnit: WeightUnit
 }
-export type EditorPhoto = { key: string; id?: string; data?: string; imageUrl: string; description: string; sourceData?: string; adjustment?: PhotoAdjustment }
+export type EditorPhoto = { key: string; id?: string; data?: string; imageUrl: string; description: string; source?: string | Blob; adjustment?: PhotoAdjustment }
 export function editOfferHref(id: string) { return `/painel/ofertas/${encodeURIComponent(id)}/editar` }
 export const newOfferHref = '/painel/ofertas/nova'
 export const myOffersHref = '/painel/ofertas'

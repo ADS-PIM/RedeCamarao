@@ -35,16 +35,18 @@ export class UserCreateDTO {
     @MaxLength(2000)
     description?: string;
 
+    @IsOptional()
     @IsNotEmpty()
     @IsString()
     @MaxLength(255)
-    location?: string;
+    location?: string | null;
 
+    @IsOptional()
     @IsNotEmpty()
     @IsString()
     @MaxLength(20)
     @Matches(/^\+?[\d()\s-]{10,20}$/)
-    phone?: string;
+    phone?: string | null;
 
     @IsOptional()
     @IsString()

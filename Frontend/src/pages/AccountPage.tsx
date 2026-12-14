@@ -127,15 +127,16 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
     setSavingProfile(true)
     setFeedback('')
     try {
-      await withSession(token => updateMyProfile(token, {
-        ...profileDraft,
-        name: profileDraft.name.trim(), email: profileDraft.email.trim(),
+      const updatedProfile = {
+        name: profileDraft.name.trim(), email: profileDraft.email.trim().toLowerCase(),
         description: profileDraft.description?.trim() || null,
         location: profileDraft.location?.trim() || null,
         phone: profileDraft.phone?.trim() || null,
         businessHours: profileDraft.businessHours?.trim() || null,
-      }))
-      setProfile(current => current ? { ...current, ...profileDraft } : current)
+      }
+      await withSession(token => updateMyProfile(token, updatedProfile))
+      setProfileDraft(updatedProfile)
+      setProfile(current => current ? { ...current, ...updatedProfile } : current)
       setProfileEditing(false)
       setFeedback('Dados do perfil atualizados.')
     } catch (error) {

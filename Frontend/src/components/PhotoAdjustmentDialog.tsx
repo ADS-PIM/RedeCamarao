@@ -7,7 +7,7 @@ import type { PhotoAdjustment } from '../utils/photoAdjustment'
 import './PhotoAdjustmentDialog.css'
 
 export function PhotoAdjustmentDialog({ source, kind, initial = initialPhotoAdjustment, pendingCount = 0, onApply, onClose }: {
-  source: string; kind: 'profile' | 'offer'; initial?: PhotoAdjustment; pendingCount?: number
+  source: string | Blob; kind: 'profile' | 'offer'; initial?: PhotoAdjustment; pendingCount?: number
   onApply: (data: string, adjustment: PhotoAdjustment) => void; onClose: () => void
 }) {
   const id = useId()
@@ -24,11 +24,15 @@ export function PhotoAdjustmentDialog({ source, kind, initial = initialPhotoAdju
   useEffect(() => {
     let active = true
     const next = new Image()
-    if (/^https?:\/\//i.test(source)) next.crossOrigin = 'anonymous'
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source)
+    if (/^https?:\/\//i.test(url)) next.crossOrigin = 'anonymous'
     next.onload = () => { if (active) setImage(next) }
     next.onerror = () => { if (active) setError('Não foi possível abrir esta foto para ajuste. Tente selecionar o arquivo novamente.') }
-    next.src = source
-    return () => { active = false; next.onload = null; next.onerror = null }
+    next.src = url
+    return () => {
+      active = false; next.onload = null; next.onerror = null
+      if (typeof source !== 'string') URL.revokeObjectURL(url)
+    }
   }, [source])
 
   useEffect(() => {
@@ -72,10 +76,11 @@ export function PhotoAdjustmentDialog({ source, kind, initial = initialPhotoAdju
     if (!image || applyingRef.current) return
     applyingRef.current = true; setApplying(true); setError('')
     try {
-      const data = await exportAdjustedPhoto(image, settings, aspect)
+      const preserveTransparency = typeof source === 'string' ? /^(data:image\/(?:png|webp)[;,])|\.(?:png|webp)(?:[?#]|$)/i.test(source) : source.type !== 'image/jpeg'
+      const data = await exportAdjustedPhoto(image, settings, aspect, preserveTransparency)
       onApply(data, { ...settings })
-    } catch {
-      setError('Não foi possível aplicar o ajuste. Tente novamente ou selecione o arquivo da foto no seu dispositivo.')
+    } catch (error) {
+      setError(error instanceof Error && error.name === 'Error' ? error.message : 'Não foi possível aplicar o ajuste. Selecione o arquivo da foto no seu dispositivo.')
     } finally { applyingRef.current = false; setApplying(false) }
   }
   const slider = (key: keyof PhotoAdjustment, label: string, disabled = false) => <div className="photo-adjust-control">

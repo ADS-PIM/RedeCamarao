@@ -12,8 +12,8 @@ export type propsUser = {
     password: string;
     userType: UserType;
     cpf_cnpj: string;
-    location: string;
-    phone: string;
+    location: string | null;
+    phone: string | null;
     description: string | null;
     businessHours: string | null;
     createdAt: Date;
@@ -24,7 +24,8 @@ export type propsUser = {
 export class User {
     constructor(private props: propsUser) {}
 
-    public static construct({name, email, password, userType, cpf_cnpj, location, phone}: { name: string; email: string; password: string; userType: UserType; cpf_cnpj: string; location: string; phone: string;}): User{
+    public static construct({ name, email, password, userType, cpf_cnpj, location, phone }:
+        Pick<propsUser, 'name' | 'email' | 'password' | 'userType' | 'cpf_cnpj'> & Partial<Pick<propsUser, 'location' | 'phone'>>): User {
 
         if (!name || !email || !password || !userType || !cpf_cnpj) {
             throw new Error('All required fields must be provided');
@@ -41,8 +42,8 @@ export class User {
             password,
             userType,
             cpf_cnpj,
-            location: location?.trim(),
-            phone: phone.trim(),
+            location: location?.trim() || null,
+            phone: phone?.trim() || null,
             description: null,
             businessHours: null,
             createdAt: new Date()

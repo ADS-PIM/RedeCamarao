@@ -4,6 +4,7 @@ import { FormField } from '../components/FormField'
 import { Icon } from '../components/Icon'
 import { Dialog } from '../components/Dialog'
 import { PhotoAdjustmentDialog } from '../components/PhotoAdjustmentDialog'
+import { photoFileAccept, readPhotoFile } from '../utils/photoAdjustment'
 import type { PhotoAdjustment } from '../utils/photoAdjustment'
 import { ProductCard } from '../components/ProductCard'
 import { blankEditorValues, changeEditorUnit, editorPayload, initialEditorValues, myOffersHref, offerSavedAnchor, offerSaveMessages, offerSaveResult, validateEditor } from '../data/offerEditor'
@@ -19,28 +20,6 @@ import { sizeOptions } from '../data/products'
 import './OfferEditorPage.css'
 
 const maxOfferPhotos = 5
-const maxOfferPhotoSize = 10 * 1024 * 1024
-const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-const jpegSignature = [0xff, 0xd8, 0xff]
-const invalidPhotoMessage = 'Escolha fotos JPG ou PNG de até 10 MB cada.'
-
-async function readOfferPhoto(file: File): Promise<EditorPhoto> {
-  const header = new Uint8Array(await file.slice(0, pngSignature.length).arrayBuffer())
-  const type = pngSignature.every((byte, index) => header[index] === byte) ? 'image/png'
-    : jpegSignature.every((byte, index) => header[index] === byte) ? 'image/jpeg' : null
-  if (!type) throw new Error(invalidPhotoMessage)
-
-  const data = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('Não foi possível ler a foto.'))
-    reader.readAsDataURL(file.slice(0, file.size, type))
-  })
-  const image = new Image()
-  image.src = data
-  await image.decode().catch(() => { throw new Error('Uma das imagens está danificada. Escolha outra foto.') })
-  return { key: crypto.randomUUID(), data, imageUrl: data, description: '' }
-}
 
 export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSessionChange, onProfileLoad, onCreated }: {
   offerId?: string; duplicateOf?: string | null; session: UserSession | null; restoring: boolean;
@@ -49,7 +28,7 @@ export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSe
 }) {
   const [values, setValues] = useState<OfferEditorValues | null>(null)
   const [photos, setPhotos] = useState<EditorPhoto[]>([])
-  const [pendingPhotos, setPendingPhotos] = useState<EditorPhoto[]>([])
+  const [pendingPhotos, setPendingPhotos] = useState<{ key: string; source: Blob }[]>([])
   const [editingPhoto, setEditingPhoto] = useState<EditorPhoto | null>(null)
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(true)
@@ -66,6 +45,7 @@ export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSe
   const [preview, setPreview] = useState(false)
   const [dirty, setDirty] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const nextPhotoKey = useRef(0)
   const saveError = useRef<HTMLParagraphElement>(null)
   const saveSuccess = useRef<HTMLParagraphElement>(null)
   const pending = useRef(false)
@@ -139,12 +119,11 @@ export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSe
     if (fileInput.current) fileInput.current.value = ''
     setPhotoError(''); setFeedback(''); setSuccess('')
     if (selected.length + photos.length > maxOfferPhotos) { setPhotoError('Você pode adicionar até 5 fotos.'); return }
-    if (selected.some(file => !file.size || file.size > maxOfferPhotoSize)) { setPhotoError(invalidPhotoMessage); return }
     pending.current = true
     setReading(true)
     try {
-      const results = await Promise.allSettled(selected.map(readOfferPhoto))
-      const additions = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+      const results = await Promise.allSettled(selected.map(readPhotoFile))
+      const additions = results.flatMap(result => result.status === 'fulfilled' ? [{ key: `new-photo-${nextPhotoKey.current++}`, source: result.value }] : [])
       const failure = results.find(result => result.status === 'rejected')
       setPendingPhotos(additions)
       if (failure) setPhotoError(failure.reason instanceof Error ? failure.reason.message : 'Não foi possível adicionar as fotos.')
@@ -155,7 +134,7 @@ export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSe
   function applyPhotoAdjustment(data: string, adjustment: PhotoAdjustment) {
     const photo = editingPhoto ?? pendingPhotos[0]
     if (!photo) return
-    const adjusted: EditorPhoto = { key: photo.key, data, imageUrl: data, description: photo.description, sourceData: photo.sourceData ?? photo.imageUrl, adjustment }
+    const adjusted: EditorPhoto = { key: photo.key, data, imageUrl: data, description: editingPhoto?.description ?? '', source: photo.source ?? editingPhoto?.imageUrl, adjustment }
     if (editingPhoto) { setPhotos(current => current.map(item => item.key === photo.key ? adjusted : item)); setEditingPhoto(null) }
     else { setPhotos(current => [...current, adjusted]); setPendingPhotos(current => current.slice(1)) }
     setDirty(true); setSuccess(''); setFeedback('')
@@ -260,8 +239,8 @@ export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSe
               event.preventDefault()
               setDraggingPhoto(false)
               void addPhotos(event.dataTransfer.files)
-            }}><Icon name="images" /><strong id="editor-add-photo-label">{reading ? 'Lendo fotos...' : 'Adicionar foto'}</strong><small id="editor-photo-formats">Arraste as fotos até aqui ou clique para escolher. JPG ou PNG · até 10 MB por foto</small></button>}</div>
-          <input className="visually-hidden" ref={fileInput} type="file" tabIndex={-1} accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple disabled={busy} aria-label="Selecionar fotos" aria-describedby="editor-photo-notice" onChange={event => void addPhotos(event.target.files)} />
+            }}><Icon name="images" /><strong id="editor-add-photo-label">{reading ? 'Lendo fotos...' : 'Adicionar foto'}</strong><small id="editor-photo-formats">Arraste as fotos até aqui ou clique para escolher. JPG, PNG ou WebP · até 10 MB por foto</small></button>}</div>
+          <input className="visually-hidden" ref={fileInput} type="file" tabIndex={-1} accept={photoFileAccept} multiple disabled={busy} aria-label="Selecionar fotos" aria-describedby="editor-photo-notice" onChange={event => void addPhotos(event.target.files)} />
           {photoError && <p className="field-error" role="alert">{photoError}</p>}
           {photos.length === 0 && <p className="editor-photo-hint">Mostre o lote real para ajudar o comprador a conhecer sua oferta.</p>}
         </section>
@@ -290,8 +269,11 @@ export function OfferEditorPage({ offerId, duplicateOf, session, restoring, onSe
         <p className="editor-note"><Icon name="info" />Os dados e as fotos só são alterados após salvar. Salvar como pausada retira a oferta do marketplace.</p>
       </aside>
     </div>
-    {cropPhoto && <PhotoAdjustmentDialog key={cropPhoto.key} source={cropPhoto.sourceData ?? cropPhoto.imageUrl} kind="offer" initial={cropPhoto.adjustment}
-      pendingCount={editingPhoto ? 0 : pendingPhotos.length - 1} onApply={applyPhotoAdjustment} onClose={() => { setEditingPhoto(null); setPendingPhotos([]) }} />}
+    {cropPhoto && <PhotoAdjustmentDialog key={cropPhoto.key} source={editingPhoto ? editingPhoto.source ?? editingPhoto.imageUrl : pendingPhotos[0].source} kind="offer" initial={editingPhoto?.adjustment}
+      pendingCount={editingPhoto ? 0 : pendingPhotos.length - 1} onApply={applyPhotoAdjustment} onClose={() => {
+        if (editingPhoto) setEditingPhoto(null)
+        else setPendingPhotos(current => current.slice(1))
+      }} />}
     {preview && <Dialog titleId="editor-preview-title" onClose={() => setPreview(false)}><div className="editor-preview-heading"><div><p className="editor-eyebrow">Prévia das alterações</p><h2 id="editor-preview-title">Sua oferta</h2></div><button type="button" className="button button-secondary" onClick={() => setPreview(false)} aria-label="Fechar prévia"><Icon name="close" /></button></div>
       <div className="editor-preview-card"><ProductCard offer={{ ...editorPayload(values, photos, values.available).offer, id: offerId ?? 'preview', title: values.title || 'Título da oferta', price: Number(editorPayload(values, photos, values.available).offer.price) || 0, weight: Number(editorPayload(values, photos, values.available).offer.weight) || 0, size: values.size || 'Tamanho a informar' }} producerName={name} photo={photos[0]} preview available={values.available} /><p className="editor-note">Esta é uma prévia. As alterações ainda precisam ser salvas.</p></div>
     </Dialog>}

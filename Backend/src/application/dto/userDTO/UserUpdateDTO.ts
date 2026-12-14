@@ -1,19 +1,19 @@
-import {IsOptional, IsString, IsEmail, IsNotEmpty, Matches, MinLength, MaxLength} from 'class-validator';
+import { IsOptional, IsString, IsEmail, IsNotEmpty, Matches, MinLength, MaxLength, ValidateIf } from 'class-validator';
 
 export class UserUpdateDTO {
 
-    @IsOptional()
+    @ValidateIf((_object, value) => value !== undefined)
     @IsNotEmpty()
     @IsString()
     @MaxLength(255)
     name?: string;
 
-    @IsOptional()
+    @ValidateIf((_object, value) => value !== undefined)
     @IsEmail()
     @MaxLength(320)
     email?: string;
 
-    @IsOptional()
+    @ValidateIf((_object, value) => value !== undefined)
     @IsNotEmpty()
     @IsString()
     @MinLength(8)

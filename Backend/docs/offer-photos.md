@@ -18,7 +18,9 @@ na conta configurada. Referência: [Upload API do Cloudinary](https://cloudinary
 ## Edição conjunta da oferta e das fotos
 
 O frontend oferece ajuste de enquadramento para perfil e ofertas, com arraste,
-zoom e posição. O recorte é gerado localmente em JPG/PNG; a API continua
+zoom e posição. O seletor aceita arquivos JPG, PNG e WebP de até 10 MB. O recorte
+é gerado localmente em JPG/PNG e limitado a 600 KiB por foto para que o envio
+de até cinco imagens em base64 caiba no limite de 4,5 MB da Vercel. A API continua
 recebendo a imagem em `data`, sem metadados de recorte ou alteração do schema.
 Nas ofertas, reenquadrar uma foto existente envia uma nova imagem sem `id`,
 na mesma posição da galeria. A imagem anterior só é liberada após o commit.

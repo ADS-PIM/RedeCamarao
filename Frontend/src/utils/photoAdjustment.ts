@@ -4,6 +4,26 @@ export const initialPhotoAdjustment: PhotoAdjustment = { zoom: 100, horizontal: 
 export const minimumZoom = 100
 export const maximumZoom = 400
 export const offerPhotoAspect = 1.9
+export const photoFileAccept = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
+
+const maxPhotoFileSize = 10 * 1024 * 1024
+// Five base64-encoded photos and the form fields must fit in Vercel's 4.5 MB body limit.
+const maxAdjustedPhotoBytes = 600 * 1024
+const photoSignatures = [
+  { type: 'image/png', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  { type: 'image/jpeg', bytes: [0xff, 0xd8, 0xff] },
+]
+
+export async function readPhotoFile(file: File): Promise<Blob> {
+  const invalidPhoto = 'Escolha uma foto JPG, PNG ou WebP de até 10 MB.'
+  if (!file.size || file.size > maxPhotoFileSize) throw new Error(invalidPhoto)
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const type = photoSignatures.find(({ bytes }) => bytes.every((byte, index) => header[index] === byte))?.type
+  const webp = String.fromCharCode(...header.subarray(0, 4)) === 'RIFF'
+    && String.fromCharCode(...header.subarray(8, 12)) === 'WEBP'
+  if (!type && !webp) throw new Error(invalidPhoto)
+  return file.slice(0, file.size, type ?? 'image/webp')
+}
 
 const percent = (value: number, minimum = 0, maximum = 100) => Math.min(maximum, Math.max(minimum, Math.round(value)))
 
@@ -36,7 +56,7 @@ export function dragPhoto(image: ImageSize, frame: ImageSize, start: PhotoAdjust
   })
 }
 
-export async function exportAdjustedPhoto(image: HTMLImageElement, adjustment: PhotoAdjustment, aspect: number): Promise<string> {
+export async function exportAdjustedPhoto(image: HTMLImageElement, adjustment: PhotoAdjustment, aspect: number, preserveTransparency: boolean): Promise<string> {
   const canvas = document.createElement('canvas')
   canvas.width = aspect === 1 ? 768 : 1140
   canvas.height = Math.round(canvas.width / aspect)
@@ -46,15 +66,25 @@ export async function exportAdjustedPhoto(image: HTMLImageElement, adjustment: P
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = 'high'
   context.drawImage(image, crop.sourceX, crop.sourceY, crop.sourceWidth, crop.sourceHeight, 0, 0, canvas.width, canvas.height)
-  const format = /^data:image\/png[;,]|\.png(?:[?#]|$)/i.test(image.src) ? 'image/png' : 'image/jpeg'
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível aplicar o ajuste da foto.')), format, .92)
+  const encode = (format: string, quality?: number) => new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível aplicar o ajuste da foto.')), format, quality)
   })
-  if (blob.size > 10 * 1024 * 1024) throw new Error('A imagem ajustada excede 10 MB. Escolha outra foto.')
+  let blob = preserveTransparency ? await encode('image/png') : undefined
+  if (!blob || blob.size > maxAdjustedPhotoBytes) {
+    context.globalCompositeOperation = 'destination-over'
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    for (const quality of [.92, .8, .65]) {
+      blob = await encode('image/jpeg', quality)
+      if (blob.size <= maxAdjustedPhotoBytes) break
+    }
+  }
+  if (!blob || !blob.size || blob.size > maxAdjustedPhotoBytes) throw new Error('Não foi possível reduzir o tamanho da foto. Escolha outra imagem.')
+  const photo = blob
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
     reader.onerror = () => reject(new Error('Não foi possível ler a foto ajustada.'))
-    reader.readAsDataURL(blob)
+    reader.readAsDataURL(photo)
   })
 }
