@@ -86,8 +86,16 @@ export async function updateMyProfile(token: string, data: ProfileUpdate, baseUr
   if (!response.ok) return responseError(response, 'Não foi possível atualizar o perfil.')
 }
 
-export async function saveProfilePhoto(token: string, data: string | null, baseUrl = apiBaseUrl): Promise<string | null> {
-  const response = await request('/users/me/photo', token, 'PUT', { data }, baseUrl, 90000)
+export function saveProfilePhoto(token: string, data: string | null, baseUrl = apiBaseUrl) {
+  return putProfilePhoto('/users/me/photo', token, data, baseUrl)
+}
+
+export function saveAdminProfilePhoto(token: string, data: string | null, baseUrl = apiBaseUrl) {
+  return putProfilePhoto('/admin/me/photo', token, data, baseUrl)
+}
+
+async function putProfilePhoto(path: string, token: string, data: string | null, baseUrl: string): Promise<string | null> {
+  const response = await request(path, token, 'PUT', { data }, baseUrl, 90000)
   if (!response.ok) {
     if (response.status === 413) throw new Error('O envio excedeu o limite. Escolha uma foto menor.')
     if (response.status === 400) throw new Error('A foto não é válida. Escolha outra imagem JPG, PNG ou WebP.')

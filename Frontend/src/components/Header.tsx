@@ -4,7 +4,7 @@ import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import './Header.css'
 
-export function Header({ pending = false, authenticated = false, marketplace = false, products = false, producers = false, adminArea = false, producer = false, administrator = false, moderator = false, accountName = '', profilePicture, onLogout, onRetrySession, loggingOut = false }: { pending?: boolean; authenticated?: boolean; marketplace?: boolean; products?: boolean; producers?: boolean; adminArea?: boolean; producer?: boolean; administrator?: boolean; moderator?: boolean; accountName?: string; profilePicture?: string | null; onRetrySession?: () => void; onLogout?: () => Promise<void>; loggingOut?: boolean }) {
+export function Header({ pending = false, authenticated = false, marketplace = false, products = false, producers = false, adminArea = false, producer = false, administrator = false, accountName = '', profilePicture, onLogout, onRetrySession, loggingOut = false }: { pending?: boolean; authenticated?: boolean; marketplace?: boolean; products?: boolean; producers?: boolean; adminArea?: boolean; producer?: boolean; administrator?: boolean; accountName?: string; profilePicture?: string | null; onRetrySession?: () => void; onLogout?: () => Promise<void>; loggingOut?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [headerHidden, setHeaderHidden] = useState(() => window.scrollY > (window.innerWidth <= 1240 ? 64 : 80))
@@ -18,23 +18,19 @@ export function Header({ pending = false, authenticated = false, marketplace = f
   }, [])
 
   useLayoutEffect(() => {
-    let previousY = Math.max(0, window.scrollY)
+    // Ignore elastic overscroll at either edge of mobile browsers.
+    const scrollY = () => Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - document.documentElement.clientHeight))
+    let previousY = scrollY()
     let frame = 0
     const header = headerRef.current
     setHeaderHidden(previousY > (header?.offsetHeight ?? 80))
     const update = () => {
       frame = 0
-      const currentY = Math.max(0, window.scrollY)
-      const header = headerRef.current
-      const engaged = header?.contains(document.activeElement)
-        || header?.querySelector('.header-navigation.is-open, .header-account-menu[open]')
-      if (currentY <= (header?.offsetHeight ?? 80) || engaged) {
-        setHeaderHidden(false)
-        previousY = currentY
-      } else if (Math.abs(currentY - previousY) >= 4) {
-        setHeaderHidden(currentY > previousY)
-        previousY = currentY
-      }
+      const currentY = scrollY()
+      if (currentY === previousY) return
+      const engaged = header?.querySelector(':focus-visible, .header-navigation.is-open, .header-account-menu[open]')
+      setHeaderHidden(!engaged && currentY > (header?.offsetHeight ?? 80) && currentY > previousY)
+      previousY = currentY
     }
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -94,7 +90,6 @@ export function Header({ pending = false, authenticated = false, marketplace = f
     <header ref={headerRef} onFocusCapture={() => setHeaderHidden(false)} className={`site-header${headerHidden ? ' is-scroll-hidden' : ''}`}>
       <div className="container header-inner">
         <a href="/" className="brand" aria-label="Rede Camarão — início" onClick={closeMenus}><Brand /></a>
-        {!pending && authenticated && administrator && adminArea && <span className="header-role">{moderator ? 'Moderador' : 'Administrador'}</span>}
         <button ref={menuToggleRef} className="menu-toggle" type="button" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="main-navigation" aria-expanded={menuOpen} disabled={pending} onClick={menuOpen ? closeMenus : () => setMenuOpen(true)}>
           <Icon name={menuOpen ? 'close' : 'menu'} />
         </button>
@@ -113,7 +108,7 @@ export function Header({ pending = false, authenticated = false, marketplace = f
                 <Icon name="chevron" className="header-account-chevron" />
               </summary>
               <div className="header-account-options">
-                <a href={administrator ? '/admin/perfil' : '/painel#perfil'} onClick={closeMenus}>Acessar perfil</a>
+                <a href={administrator ? '/admin/perfil' : '/painel'} onClick={closeMenus}>Acessar perfil</a>
                 <button type="button" className="header-logout" disabled={loggingOut} onClick={handleLogout}><Icon name="logout" />{loggingOut ? 'Saindo...' : 'Sair da conta'}</button>
                 {logoutError && <p className="header-logout-error" role="alert">{logoutError}</p>}
               </div>

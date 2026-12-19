@@ -98,7 +98,7 @@ export class AdminController {
 
             res.clearCookie('userRefreshToken', { ...refreshCookieOptions, maxAge: undefined, path: '/users' });
             res.cookie('refreshToken', refreshToken, refreshCookieOptions);
-            return res.status(200).json({ accessToken, userId: admin.id, userType: 'ADMIN', name: admin.name, role: admin.role });
+            return res.status(200).json({ accessToken, userId: admin.id, userType: 'ADMIN', name: admin.name, role: admin.role, profilePicture: admin.profile_picture });
         } catch {
             return res.status(503).json({ error: 'Não foi possível entrar agora. Tente novamente.' });
         }
@@ -133,7 +133,7 @@ export class AdminController {
             const newRefreshToken = await this.rotateRefreshToken.execute(refreshToken, payload.jti, adminId, process.env.JWT_REFRESH_SECRET);
             if (!newRefreshToken) return res.status(401).json({ error: 'Sessão encerrada.' });
             if (newRefreshToken !== refreshToken) res.cookie('refreshToken', newRefreshToken, refreshCookieOptions);
-            return res.status(200).json({ accessToken: newAccessToken, userId: adminId, userType: 'ADMIN', name: current.name, role: current.role });
+            return res.status(200).json({ accessToken: newAccessToken, userId: adminId, userType: 'ADMIN', name: current.name, role: current.role, profilePicture: current.profile_picture });
         } catch (error: any) {
             console.error('Error during token refresh:', error);
             return res.status(500).json({ error: error.message || 'Error during token refresh' });

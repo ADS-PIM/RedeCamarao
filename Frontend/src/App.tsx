@@ -19,6 +19,7 @@ import { editOfferIdFromPath } from './data/offerEditor'
 import { producerIdFromPath } from './data/producers'
 import { offerIdFromPath } from './data/offerDetail'
 import { useNavigation } from './hooks/useNavigation'
+import { isAccountPath } from './utils/navigation'
 import { useAuthenticatedAction } from './hooks/useAuthenticatedAction'
 import { fetchMyProfile } from './services/account'
 import { getOfferState } from './data/offerAttributes'
@@ -28,8 +29,8 @@ const LegalPage = lazy(() => import('./pages/LegalPage'))
 const AdminPage = lazy(() => import('./pages/admin/AdminPage').then(module => ({ default: module.AdminPage })))
 
 function App() {
-  const { pathname, handleLinkClick, navigate } = useNavigation()
   const [session, setSession] = useState<UserSession | null>(null)
+  const { pathname, handleLinkClick, navigate } = useNavigation(session)
   const [restoring, setRestoring] = useState(true)
   const [restoreError, setRestoreError] = useState('')
   const [restoreAttempt, setRestoreAttempt] = useState(0)
@@ -53,7 +54,7 @@ function App() {
   const producerId = producerIdFromPath(pathname)
   const isRegister = ['/registro', '/registro/'].includes(pathname)
   const isLogin = ['/entrar', '/entrar/', '/login', '/login/'].includes(pathname)
-  const isAccount = ['/painel', '/painel/', '/perfil', '/perfil/'].includes(pathname)
+  const isAccount = isAccountPath(pathname)
   const isAdminArea = pathname === '/admin' || pathname.startsWith('/admin/')
   const editingOfferId = editOfferIdFromPath(pathname)
   const isNewOffer = ['/painel/ofertas/nova', '/painel/ofertas/nova/'].includes(pathname)
@@ -118,10 +119,17 @@ function App() {
     return () => { active = false }
   }, [sessionUserId, restoring, session?.userType, withSession, updateAccountName])
 
+  const headerIdentity = session?.userType === 'ADMIN' ? session
+    : accountIdentity.id === sessionUserId ? accountIdentity : null
+
   return (
     <div className={`app-shell${isMarketplace ? ' marketplace-shell' : ''}${accountNavigation ? ' account-shell' : ''}`} onClick={handleLinkClick}>
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
-      <Header pending={restoring || Boolean(session && session.userType !== 'ADMIN' && accountIdentity.id !== session.userId)} authenticated={Boolean(session)} marketplace={isMarketplace} products={isProducts || Boolean(offerId)} producers={isProducers || Boolean(producerId)} adminArea={isAdminArea} producer={session?.userType === 'PRODUCER'} administrator={session?.userType === 'ADMIN'} moderator={session?.role === 'ADMIN'} accountName={session?.userType === 'ADMIN' ? session.name : accountIdentity.id === session?.userId ? accountIdentity.name : ''} profilePicture={accountIdentity.id === session?.userId ? accountIdentity.profilePicture : null} onRetrySession={restoreError && !session ? retrySession : undefined} onLogout={handleLogout} loggingOut={loggingOut} />
+      <Header pending={restoring || Boolean(session && !headerIdentity)} authenticated={Boolean(session)}
+        marketplace={isMarketplace} products={isProducts || Boolean(offerId)} producers={isProducers || Boolean(producerId)}
+        adminArea={isAdminArea} producer={session?.userType === 'PRODUCER'} administrator={session?.userType === 'ADMIN'}
+        accountName={headerIdentity?.name} profilePicture={headerIdentity?.profilePicture}
+        onRetrySession={restoreError && !session ? retrySession : undefined} onLogout={handleLogout} loggingOut={loggingOut} />
       {accountNavigation}
       {restoreError && !session && (isAccount || isOfferManagement || isAdminArea) ? (
         <main id="main-content" className="account-main">
@@ -134,7 +142,7 @@ function App() {
       ) : editingOfferId || isNewOffer ? <OfferEditorPage key={`${session?.userId ?? 'anonymous'}:${editingOfferId ?? `new:${duplicateOfferId ?? ''}`}`} offerId={editingOfferId ?? undefined} duplicateOf={duplicateOfferId} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} onCreated={navigate} /> : isMyOffers ? <MyOffersPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : <>
       {isAdminArea ? (
         session?.userType === 'ADMIN' && !restoring ? <Suspense fallback={<main id="main-content" className="container account-status" role="status">Carregando área administrativa…</main>}><AdminPage key={session.userId + pathname + window.location.search} pathname={pathname} auth={withSession} session={session}
-          onNameSaved={name => setSession(current => current?.userType === 'ADMIN' && current.userId === session.userId ? { ...current, name } : current)} /></Suspense> :
+          onProfileSaved={changes => setSession(current => current?.userType === 'ADMIN' && current.userId === session.userId ? { ...current, ...changes } : current)} /></Suspense> :
         <main id="main-content" className="account-main">
           {restoring ? (
             <section className="container account-status" role="status"><h1>Carregando área administrativa...</h1></section>

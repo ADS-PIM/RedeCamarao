@@ -9,10 +9,8 @@ import { ModerationNotifications } from '../components/ModerationNotifications'
 import { formatPrice } from '../data/marketplace'
 import type { OfferDetail } from '../data/marketplace'
 import { readSavedOffers, savedOffersKey, setOfferSaved } from '../data/offerDetail'
-import { producerHref } from '../data/producers'
 import { editOfferHref, myOffersHref, newOfferHref } from '../data/offerEditor'
 import { isPublishedOffer, localDateString, managedOfferTab } from '../data/account'
-import { logoutUser } from '../services/auth'
 import type { UserSession } from '../services/auth'
 import { fetchOfferDetail } from '../services/offers'
 import {
@@ -46,7 +44,6 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
   const [profileDraft, setProfileDraft] = useState<ProfileUpdate>({
     name: '', email: '', description: '', location: '', phone: '', businessHours: '',
   })
-  const [loggingOut, setLoggingOut] = useState(false)
   const profileNameRef = useRef<HTMLInputElement>(null)
   const pending = useRef(false)
   const savedIdsKey = savedOfferIds.join('\u0000')
@@ -144,16 +141,6 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
     } finally { pending.current = false; setSavingProfile(false) }
   }
 
-  async function logout() {
-    if (pending.current) return
-    pending.current = true
-    setLoggingOut(true)
-    setFeedback('')
-    try { await logoutUser(); onSessionChange(null) }
-    catch (error) { setFeedback(error instanceof Error ? error.message : 'Não foi possível sair da conta.') }
-    finally { pending.current = false; setLoggingOut(false) }
-  }
-
   function removeSavedOffer(id: string) {
     try {
       setOfferSaved(window.localStorage, id, false)
@@ -187,7 +174,7 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
 
   return (
     <main id="main-content" className={`account-main${profile.userType === 'PRODUCER' ? ' producer-account' : ''}`}>
-      <div className="container account-container">
+      <div className="container account-container" data-profile-content>
         <section className="account-welcome">
           <div>
             <h1>Olá, {profile.name}!</h1>
@@ -232,8 +219,7 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
 
         <section id="perfil" className="account-profile" aria-labelledby="account-profile-title">
           <div className="account-section-heading"><div><h2 id="account-profile-title">{profile.userType === 'BUYER' ? 'Dados pessoais' : 'Dados do perfil'}</h2><p>{profile.userType === 'BUYER' ? 'Mantenha seus dados de contato atualizados.' : 'Essas informações ajudam a identificar sua conta na rede.'}</p></div>
-            <div className="account-section-actions">{profile.userType === 'PRODUCER' && <a className="button button-secondary" href={producerHref(session.userId)}>Ver perfil público</a>}
-            {!profileEditing && <button type="button" className="button button-secondary" onClick={() => { setProfileEditing(true); requestAnimationFrame(() => profileNameRef.current?.focus()) }}><Icon name="edit" />Editar perfil</button>}</div>
+            {!profileEditing && <button type="button" className="button button-secondary" onClick={() => { setProfileEditing(true); requestAnimationFrame(() => profileNameRef.current?.focus()) }}><Icon name="edit" />Editar perfil</button>}
           </div>
           <ProfilePhotoEditor src={profile.profilePicture ?? null} onSave={updatePhoto} fallback={profile.userType === 'PRODUCER' ? 'farm' : 'bag'} />
           {profileEditing ? <form className="account-profile-form" onSubmit={submitProfile}>
@@ -253,7 +239,6 @@ function AccountPage({ session, restoring = false, onSessionChange, onProfileLoa
             {profile.userType === 'PRODUCER' && <><div className="profile-detail-wide"><dt>Apresentação</dt><dd>{profile.description || 'Adicione uma apresentação sobre sua fazenda.'}</dd></div>
               <div className="profile-detail-wide"><dt>Horário de atendimento</dt><dd>{profile.businessHours || 'Não informado'}</dd></div></>}
           </dl>}
-          {profile.userType === 'PRODUCER' && <button type="button" className="account-signout" onClick={logout} disabled={loggingOut}>{loggingOut ? 'Saindo...' : 'Sair da conta'}</button>}
         </section>
       </div>
       {feedback && <div className="account-toast" role="status">{feedback}<button type="button" aria-label="Fechar aviso" onClick={() => setFeedback('')}><Icon name="close" /></button></div>}

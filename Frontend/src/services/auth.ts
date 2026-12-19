@@ -1,7 +1,7 @@
 import type { LoginData } from '../utils/login.ts'
 import { apiBaseUrl } from './api.ts'
 
-export type UserSession = { accessToken: string; userId: string; userType: 'BUYER' | 'PRODUCER' | 'ADMIN'; name?: string; role?: 'SUPER_ADMIN' | 'ADMIN' }
+export type UserSession = { accessToken: string; userId: string; userType: 'BUYER' | 'PRODUCER' | 'ADMIN'; name?: string; profilePicture?: string | null; role?: 'SUPER_ADMIN' | 'ADMIN' }
 
 let refreshRequest: Promise<UserSession | null> | undefined
 
@@ -33,6 +33,7 @@ export async function readSession(response: Response): Promise<UserSession> {
     userType: data.userType,
     ...(typeof data.name === 'string' && { name: data.name }),
     ...(data.role && { role: data.role }),
+    ...((data.profilePicture === null || typeof data.profilePicture === 'string' && /^https?:\/\//i.test(data.profilePicture)) && { profilePicture: data.profilePicture }),
   }
 }
 

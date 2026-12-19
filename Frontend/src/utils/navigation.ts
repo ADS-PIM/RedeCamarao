@@ -1,3 +1,15 @@
+import type { UserSession } from '../services/auth.ts'
+
+export function isAccountPath(pathname: string) {
+  return /^\/(painel|perfil)\/?$/.test(pathname)
+}
+
+export function profilePositionKey(pathname: string, session: UserSession | null) {
+  if (!session) return
+  const isProfile = session.userType === 'ADMIN' ? /^\/admin\/perfil\/?$/.test(pathname) : isAccountPath(pathname)
+  if (isProfile) return `rede-camarao:profile-scroll:${session.userType}:${session.userId}`
+}
+
 type LinkClick = {
   button: number
   defaultPrevented: boolean

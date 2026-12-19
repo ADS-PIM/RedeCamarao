@@ -85,7 +85,8 @@ export const imageStorage = {
             // The URL CRUD also permits shared images; keep anything still referenced.
             const { rows } = await connection.query<{ imageUrl: string }>(
                 `SELECT "imageUrl" FROM "offerPhotos" WHERE "imageUrl" = ANY($1::text[])
-                 UNION SELECT "profilePicture" AS "imageUrl" FROM users WHERE "profilePicture" = ANY($1::text[])`,
+                 UNION SELECT "profilePicture" AS "imageUrl" FROM users WHERE "profilePicture" = ANY($1::text[])
+                 UNION SELECT "profilePicture" AS "imageUrl" FROM administrators WHERE "profilePicture" = ANY($1::text[])`,
                 [candidates]
             );
             const used = new Set(rows.map(row => row.imageUrl));

@@ -27,7 +27,7 @@
 .mod-toolbar { flex-wrap:wrap; margin:16px 0; gap:8px; }
 .mod-search { flex:1 1 225px; gap:8px; color:var(--muted); }
 .mod-search .portal-icon { margin-left:12px; position:absolute; pointer-events:none; }
-.mod-layout :is(select,input:not([type=checkbox]),textarea),.mod-dialog :is(select,input:not([type=checkbox]),textarea) {
+.mod-layout :is(select,input:not([type=checkbox],[type=file],[type=range]),textarea),.mod-dialog :is(select,input:not([type=checkbox]),textarea) {
   background:var(--surface); color:var(--navy); border:1px solid var(--border); border-radius:8px; padding:10px 12px;
   min-height:42px; max-width:100%; font-size:14px; }
 .mod-search input { width:100%; padding-left:36px!important; }
@@ -77,13 +77,15 @@
 .mod-facts { margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .mod-facts dt { font-size:13px; color:var(--muted); }
 .mod-facts dd { margin:3px 0; overflow-wrap:anywhere; }
-.mod-profile { display:grid; justify-items:start; gap:24px; }
-.mod-profile-identity { display:flex; align-items:center; gap:16px; min-width:0; overflow-wrap:anywhere; }
-.mod-profile-avatar { width:64px; height:64px; flex:none; }
-.mod-profile .mod-facts { width:100%; }
-.mod-profile form,.mod-profile label { display:grid; gap:8px; width:100%; }
-.mod-profile form { max-width:420px; gap:16px; }
-.mod-profile .mod-actions { justify-content:flex-start; }
+.mod-profile { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; }
+.mod-profile-identity { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:16px; overflow-wrap:anywhere; }
+.mod-profile-identity .portal-icon,.mod-profile .profile-photo-actions .portal-icon { width:17px; height:17px; }
+.mod-profile .profile-photo-editor { margin:0; }
+.mod-profile-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:16px; }
+.mod-profile-form label { display:grid; gap:8px; font-weight:600; font-size:14px; }
+.mod-layout .mod-profile-form input { font-size:16px; font-weight:400; }
+.mod-profile-form :is(.mod-actions,small,[role=alert]) { grid-column:1/-1; justify-content:flex-start; }
+@media (min-width:741px) { .mod-profile .mod-facts { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); } }
 .mod-report-layout { display:grid; grid-template-columns:minmax(235px,.45fr) minmax(0,1fr); gap:18px; align-items:start; }
 .mod-queue { display:grid; gap:12px; }
 .mod-case-card { display:grid; gap:6px; text-align:left; justify-items:start; padding:13px; border:1px solid var(--border); color:var(--ink); border-radius:10px; background:var(--surface); }

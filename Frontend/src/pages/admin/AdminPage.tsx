@@ -21,7 +21,7 @@ const sections = [
   {id:'history',title:'Histórico de ações',url:'/admin/historico',icon:'clock'},
   {id:'profile',title:'Meu perfil',url:'/admin/perfil',icon:'shield'},
 ] as const satisfies readonly { id: string; title: string; url: string; icon: IconName }[]
-export function AdminPage({pathname,auth,session,onNameSaved}:{pathname:string;auth:Authorized;session:UserSession;onNameSaved:(name:string)=>void}) {
+export function AdminPage({pathname,auth,session,onProfileSaved}:{pathname:string;auth:Authorized;session:UserSession;onProfileSaved:(changes:Pick<UserSession, 'name' | 'profilePicture'>)=>void}) {
   const [version,setVersion]=useState(0)
   const [decision,setDecision]=useState<Decision|null>(null)
   const [team,setTeam]=useState(false)
@@ -45,7 +45,7 @@ export function AdminPage({pathname,auth,session,onNameSaved}:{pathname:string;a
     </div>
     <div className="mod-content">{success&&<p className="mod-success" role="status"><Icon name="check"/>{success}</p>}
     {!section?<h1>Página não encontrada</h1>:section.id==='accounts'&&!superAdmin?<section className="mod-panel"><h1>Acesso restrito</h1><p>Somente administradores podem gerenciar contas.</p></section>:
-    section.id==='profile'?<AdminProfile userId={session.userId} auth={auth} onNameSaved={onNameSaved}/>:
+    section.id==='profile'?<AdminProfile userId={session.userId} auth={auth} onProfileSaved={onProfileSaved}/>:
     !summary.data?<LoadState error={summary.error} retry={reload}/>:
     section.id==='overview'?<AdminOverview {...props} summary={summary.data}/>:section.id==='reports'?<AdminReports {...props} summary={summary.data}/>:
     options.data?<AdminLists key={section.id} {...props} section={section.id} summary={summary.data} options={options.data} team={()=>setTeam(true)}/>:

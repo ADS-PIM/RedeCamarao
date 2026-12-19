@@ -1,12 +1,14 @@
-﻿.app-shell {
+.app-shell {
   --header-inner-height: 80px;
-  --visible-header-height: calc(var(--header-inner-height) + 1px);
+  --header-height: calc(var(--header-inner-height) + 1px);
+  --visible-header-height: var(--header-height);
   --header-motion-duration: .18s;
   min-height: 100svh;
+  padding-top: var(--header-height);
   display: flex;
   flex-direction: column;
 }
-.app-shell:has(> .site-header.is-scroll-hidden:not(:focus-within)) { --visible-header-height: 0px; }
+.app-shell:has(> .site-header.is-scroll-hidden) { --visible-header-height: 0px; }
 @media (max-width: 1240px) { .app-shell { --header-inner-height: 64px; } }
 @media (prefers-reduced-motion: reduce) { .app-shell { --header-motion-duration: 0s; } }
 .app-shell > main { flex: 1; }
@@ -14,14 +16,13 @@
 .app-shell.account-shell {
   display: grid;
   grid-template-columns: clamp(180px, 14vw, 220px) minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas: "header header" "sidebar content" "footer footer";
+  grid-template-rows: 1fr auto;
+  grid-template-areas: "sidebar content" "footer footer";
 }
-.account-shell > header { grid-area: header; }
 .account-shell > main { grid-area: content; min-width: 0; }
 .account-shell > footer { grid-area: footer; }
 @media (max-width: 1000px) {
-  .app-shell.account-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; grid-template-areas: "header" "sidebar" "content" "footer"; }
+  .app-shell.account-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "sidebar" "content" "footer"; }
 }
 .unavailable-page { padding-block: 80px; }
 .unavailable-page p { margin-block: 20px; color: var(--muted); }

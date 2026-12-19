@@ -3,7 +3,9 @@ import dotenv from 'dotenv';
 import path from 'node:path';
 import routes from './infra/web/express/routes/index';
 import { authUser } from '../userAuthMiddleware';
-import { configureRateLimiting } from './rateLimit/middleware';
+import authToken from '../authMiddleware';
+import { authenticatedRateLimit, configureRateLimiting } from './rateLimit/middleware';
+import { saveAdminProfilePhoto } from './infra/web/express/controllers/profilePhoto.controller';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
@@ -40,6 +42,7 @@ app.use('/offer/:id/editor', authUser, express.json({ limit: '70mb' }));
 app.use('/offer/editor', authUser, express.json({ limit: '70mb' }));
 app.use('/users/reports', authUser, express.json({ limit: '6mb' }));
 app.use('/users/me/photo', authUser, express.json({ limit: '14mb' }));
+app.put('/admin/me/photo', authToken, authenticatedRateLimit, express.json({ limit: '14mb' }), saveAdminProfilePhoto);
 app.use(express.json());
 
 app.use((req, _res, next) => {

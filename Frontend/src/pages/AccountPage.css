@@ -26,7 +26,7 @@
 .account-section-heading > div { min-width: 0; }
 .account-section-heading h2 { font-size: 26px; line-height: 1.3; }
 .account-section-heading p { margin-top: 8px; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.account-section-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.account-profile > .account-section-heading > .button { flex: none; }
 .account-toolbar { display: flex; justify-content: flex-end; gap: 12px; }
 .account-search { display: flex; align-items: center; gap: 10px; width: 260px; min-height: 46px; padding-inline: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); }
 .account-search svg { width: 20px; height: 20px; flex-shrink: 0; }
@@ -92,7 +92,6 @@
 .account-profile-details dd { margin: 6px 0 0; color: var(--navy); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
 .profile-field-wide, .profile-detail-wide, .offer-field-wide { grid-column: 1 / -1; }
 .account-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.account-signout { margin-top: 20px; padding: 10px 0; min-height: 44px; border: 0; background: transparent; color: var(--primary); font-size: 14px; }
 .account-status { min-height: 360px; display: grid; justify-items: center; align-content: center; gap: 16px; padding-block: 48px; text-align: center; }
 .account-status > svg { width: 34px; height: 34px; color: var(--primary); }
 .account-status h1 { font-size: 27px; }
@@ -181,7 +180,8 @@
   .profile-field-wide, .profile-detail-wide, .offer-field-wide { grid-column: auto; }
   .account-pagination { flex-direction: column; align-items: stretch; }
   .account-pagination nav { justify-content: space-between; }
-  .account-section-actions { justify-content: flex-start; }
+  .account-profile > .account-section-heading > .button { width: 100%; }
+  .account-profile-form .account-form-actions .button { flex: 1 1 120px; padding-inline: 8px; }
   .account-modal { width: calc(100% - 24px); max-height: calc(100svh - 24px); padding: 20px; }
   .account-toast { right: 12px; bottom: 12px; max-width: calc(100vw - 24px); }
 }

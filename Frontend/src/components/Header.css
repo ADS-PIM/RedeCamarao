@@ -1,5 +1,5 @@
-.site-header { position: sticky; top: 0; z-index: 20; flex-shrink: 0; background: var(--navy); border-bottom: 1px solid rgb(244 237 224 / 14%); transition: transform var(--header-motion-duration); }
-.site-header.is-scroll-hidden:not(:focus-within) { transform: translateY(-100%); pointer-events: none; }
+.site-header { position: fixed; inset: 0 0 auto; z-index: 20; background: var(--navy); border-bottom: 1px solid rgb(244 237 224 / 14%); transition: transform var(--header-motion-duration); }
+.site-header.is-scroll-hidden { transform: translateY(-100%); pointer-events: none; }
 .header-inner { position: relative; height: var(--header-inner-height); display: flex; align-items: center; gap: 32px; }
 .brand { display: inline-flex; align-items: center; min-height: 44px; flex-shrink: 0; }
 .brand .brand-logo { width: 204px; }
@@ -18,7 +18,6 @@
 .header-actions .button { min-height: 44px; padding: 10px 18px; border-radius: 8px; color: var(--on-accent); font-size: 14px; line-height: 1.4; white-space: nowrap; }
 .menu-toggle { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--cream); background: transparent; border: 1px solid rgb(244 237 224 / 35%); border-radius: 8px; padding: 9px; }
 .menu-toggle:hover { background: rgb(244 237 224 / 10%); }
-.header-role { padding: 6px 12px; margin-left: -16px; border-radius: 99px; background: var(--surface-muted); color: var(--primary); font-size: 12px; font-weight: 650; text-transform: uppercase; }
 .header-account { display: flex; align-items: center; min-height: 44px; gap: 10px; color: var(--cream); font-size: 14px; font-weight: 600; }
 .header-account > span:nth-child(2) { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-account { cursor: pointer; list-style: none; }
@@ -40,7 +39,6 @@
 @media (max-width: 1240px) {
   .header-inner { justify-content: space-between; gap: 16px; }
   .brand .brand-logo { width: 176px; }
-  .header-role { margin-left: auto; font-size: 10px; padding: 5px 9px; }
   .header-account-menu { width: 100%; }
   .header-account-options { position: static; width: 100%; margin-top: 10px; box-shadow: none; }
   .menu-toggle { display: inline-flex; flex-shrink: 0; }
@@ -58,5 +56,4 @@
 }
 @media (max-width: 600px) { .brand .brand-logo { width: 156px; } }
 @media (max-width: 430px) { .header-inner { gap: 8px; } }
-@media (max-width: 380px) { .header-role { display: none; } }
 @media (max-width: 360px) { .brand .brand-logo { width: 140px; } }
