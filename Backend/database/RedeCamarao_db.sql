@@ -73,6 +73,27 @@ create table "administrators" (
     CONSTRAINT "administrators_unique" UNIQUE ("email")
 );
 
+ALTER TABLE administrators ADD CONSTRAINT administrators_valid_role
+    CHECK (role = 'ADMIN' OR (role = 'SUPER_ADMIN' AND active));
+CREATE UNIQUE INDEX administrators_single_principal ON administrators (role) WHERE role = 'SUPER_ADMIN';
+
+CREATE FUNCTION protect_admin_role() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        IF OLD.role = 'SUPER_ADMIN' THEN
+            RAISE EXCEPTION 'O administrador principal não pode ser excluído.';
+        END IF;
+        RETURN OLD;
+    END IF;
+    IF NEW.role IS DISTINCT FROM OLD.role THEN
+        RAISE EXCEPTION 'A função dos membros da equipe não pode ser alterada.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER administrators_protect_role BEFORE UPDATE OF role OR DELETE ON administrators
+    FOR EACH ROW EXECUTE FUNCTION protect_admin_role();
+
 create table "refresh_tokens" (
     "id" char(36) not null,
     "adminId" char(36) not null,

@@ -16,7 +16,7 @@ export type OverviewData = {
   pendingReports: Pick<ReportRow, 'id' | 'code' | 'category' | 'status' | 'accountName' | 'offerTitle' | 'priority' | 'createdAt'>[]
 }
 export type ReportContext = { decision: Omit<HistoryRow,'reference'|'id'> | null; offer: OfferRow | null; account: Pick<AccountRow,'name'|'profile'|'status'|'location'|'activeOffers'|'code'> | null }
-export type Member = { id: string; name: string; email: string; role: string; active: boolean }
+export type Member = { id: string; name: string; email: string; role: 'SUPER_ADMIN' | 'ADMIN'; active: boolean }
 export type Page<T> = { rows: T[]; total: number; page: number }
 export type Filters = Record<string,string>
 export const adminApi = '/admin/moderation'

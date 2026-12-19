@@ -50,18 +50,25 @@ export class AdminController {
 
     public async register(req: AuthRequest, res: Response): Promise<Response> {
         try {
-            const adminCreateDTO = plainToInstance(AdminCreateDTO, req.body);
-            const errors = await validate(adminCreateDTO);
-
-            if (errors.length > 0) {
-                return res.status(400).json({error: 'Confira o nome, o e-mail, a senha e a função do membro.'});
+            const actorId = req.admin?.adminId;
+            if (!actorId) return res.sendStatus(401);
+            if (req.admin?.role !== AdminRole.SUPER_ADMIN || (req.body?.role !== undefined && req.body.role !== AdminRole.ADMIN)) {
+                return res.status(403).json({ error: 'Somente o administrador principal pode cadastrar moderadores.' });
+            }
+            const justification = requiredText(req.body?.justification, 2000, 'justificativa');
+            const adminCreateDTO = plainToInstance(AdminCreateDTO, {
+                name: requiredText(req.body.name, 255, 'nome'),
+                email: requiredText(req.body.email, 320, 'e-mail'),
+                password: req.body.password, role: AdminRole.ADMIN, justification,
+            });
+            if ((await validate(adminCreateDTO)).length) {
+                return res.status(400).json({ error: 'Confira o nome, o e-mail e a senha do moderador.' });
             }
 
-            if (!req.admin?.adminId) return res.status(401).json({ error: 'Entre com sua conta administrativa.' });
-            await this.createAdmin.execute(adminCreateDTO, req.admin.adminId);
-            return res.status(201).json({ message: 'Membro da equipe cadastrado.' })
+            await this.createAdmin.execute(adminCreateDTO, actorId);
+            return res.status(201).json({ message: 'Moderador cadastrado.' });
         } catch (error: any) {
-            if (String(error.message).includes('FORBIDDEN')) return res.status(403).json({ error: 'Sua função não permite cadastrar membros.' });
+            if (error instanceof ModerationError) return res.status(error.status).json({ error: error.message });
             if (String(error.message).includes('Email already registered') || String(error.message).includes('duplicate key'))
                 return res.status(409).json({error: 'Este e-mail já pertence a um membro da equipe.'});
             return res.status(500).json({error: 'Não foi possível cadastrar o membro da equipe.'});
@@ -154,65 +161,56 @@ export class AdminController {
         }
     }
 
-    public async update(req: AuthRequest, res: Response, teamAccess = false): Promise<Response> {
+    public async update(req: AuthRequest, res: Response): Promise<Response> {
         try {
-            const authenticatedAdminId = req.admin?.adminId;
-            const targetAdminId = req.params.id;
-
-            if (!authenticatedAdminId || typeof targetAdminId !== 'string') {
-                return res.status(401).json({ error: 'Invalid authenticated admin' });
+            const actorId = req.admin?.adminId;
+            if (!actorId) return res.sendStatus(401);
+            if (actorId !== req.params.id) {
+                return res.status(403).json({ error: 'Você só pode editar o próprio perfil.' });
             }
 
-            
-            const isSelfUpdate = authenticatedAdminId === targetAdminId;
-            const isSuperAdmin = req.admin?.role === AdminRole.SUPER_ADMIN;
-            const adminUpdateDTO = plainToInstance(AdminUpdateDTO, req.body);
-            const errors = await validate(adminUpdateDTO);
-            const requestedFields = Object.keys(req.body ?? {}).filter(field => field !== 'justification');
-            const justification = teamAccess || req.body?.justification !== undefined
-                ? requiredText(req.body?.justification, 2000, 'justificativa') : 'Atualização do cadastro administrativo.';
-            if (teamAccess && (typeof req.body.active !== 'boolean' || !Object.values(AdminRole).includes(req.body.role)
-                || requestedFields.some(field => field !== 'role' && field !== 'active'))) {
-                return res.status(400).json({ error: 'Selecione a função e a situação do acesso.' });
+            const fields = Object.keys(req.body ?? {});
+            const allowed = req.admin?.role === AdminRole.SUPER_ADMIN ? ['name', 'email', 'password'] : ['name', 'password'];
+            if (fields.some(field => !allowed.includes(field))) {
+                return res.status(403).json({ error: 'Este campo não pode ser alterado pelo perfil.' });
             }
-
-            if (errors.length > 0 || requestedFields.length === 0) {
-                return res.status(400).json({ error: 'Confira os dados do membro da equipe.' });
+            if (!fields.length || fields.some(field => typeof req.body[field] !== 'string')) {
+                return res.status(400).json({ error: 'Confira os dados do perfil.' });
             }
-
-            const selfAllowedFields = ['name', 'password', 'profile_picture'];
-            const superAdminAllowedFields = ['name', 'email', 'role', 'active', 'profile_picture'];
-            if (isSelfUpdate && isSuperAdmin) {
-                superAdminAllowedFields.push('password');
+            const data = plainToInstance(AdminUpdateDTO, req.body);
+            if (data.name !== undefined) data.name = data.name.trim();
+            if ((await validate(data)).length) {
+                return res.status(400).json({ error: 'Confira os dados do perfil.' });
             }
-
-            const allowedFields = isSuperAdmin ? superAdminAllowedFields : selfAllowedFields;
-            const unauthorizedField = requestedFields.find((field) => !allowedFields.includes(field));
-            if (unauthorizedField || (!isSelfUpdate && !isSuperAdmin)) {
-                return res.status(403).json({
-                    error: 'You are not allowed to update the requested admin data'
-                });
-            }
-
-            const targetAdmin = await this.searchByIdAdmin.execute(targetAdminId);
-            if (!targetAdmin) {
-                return res.status(404).json({ error: 'Admin not found' });
-            }
-
-            const updateData = Object.fromEntries(
-                requestedFields.map((field) => [field, adminUpdateDTO[field as keyof AdminUpdateDTO]])
-            );
-            await this.updateAdmin.execute({id: targetAdminId, data: updateData, audit: {actorId: authenticatedAdminId, justification}});
-            if (teamAccess) return res.sendStatus(204);
-
-            return res.status(200).json({ message: 'Admin updated successfully' });
+            await this.updateAdmin.execute({ id: actorId, data, audit: { actorId, justification: 'Atualização do próprio perfil.' } });
+            return res.status(200).json({ message: 'Perfil atualizado.' });
         } catch (error: any) {
             if (error instanceof ModerationError) return res.status(error.status).json({ error: error.message });
             if (error.code === '23505' || error.message === 'Email already registered') {
                 return res.status(409).json({ error: 'Este e-mail já pertence a um membro da equipe.' });
             }
-            console.error('Error updating admin:', error);
-            return res.status(500).json({ error: error.message || 'Error updating admin' });
+            return res.status(500).json({ error: 'Não foi possível atualizar o perfil.' });
+        }
+    }
+
+    public async updateAccess(req: AuthRequest, res: Response): Promise<Response> {
+        try {
+            const actorId = req.admin?.adminId;
+            const id = req.params.id;
+            if (!actorId) return res.sendStatus(401);
+            if (req.admin?.role !== AdminRole.SUPER_ADMIN || actorId === id) {
+                return res.status(403).json({ error: 'Somente o acesso de moderadores pode ser alterado pelo administrador principal.' });
+            }
+            if (typeof id !== 'string' || typeof req.body?.active !== 'boolean'
+                || Object.keys(req.body).some(field => field !== 'active' && field !== 'justification')) {
+                return res.status(400).json({ error: 'Informe apenas a situação do acesso e a justificativa.' });
+            }
+            const justification = requiredText(req.body.justification, 2000, 'justificativa');
+            await this.updateAdmin.execute({ id, data: { active: req.body.active }, audit: { actorId, justification } });
+            return res.sendStatus(204);
+        } catch (error) {
+            if (error instanceof ModerationError) return res.status(error.status).json({ error: error.message });
+            return res.status(500).json({ error: 'Não foi possível atualizar o acesso.' });
         }
     }
 
@@ -223,7 +221,10 @@ export class AdminController {
                 return res.status(400).json({ error: 'Invalid admin id' });
             }
             if (!req.admin?.adminId) return res.sendStatus(401);
-            const justification = req.body?.justification !== undefined ? requiredText(req.body.justification,2000,'justificativa') : 'Remoção do cadastro administrativo.';
+            if (req.admin.role !== AdminRole.SUPER_ADMIN || req.admin.adminId === targetAdminId) {
+                return res.status(403).json({ error: 'Esta conta não pode ser excluída.' });
+            }
+            const justification = requiredText(req.body?.justification, 2000, 'justificativa');
             await this.deleteAdmin.execute({id: targetAdminId, audit: {actorId: req.admin.adminId, justification}});
             return res.status(200).json({ message: 'Admin deleted successfully' });
         } catch (error: any) {

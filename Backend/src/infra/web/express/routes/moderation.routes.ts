@@ -46,7 +46,7 @@ router.get('/evidence/:id',endpoint(async (req,res)=>{
     if (!row) throw new ModerationError(404,'Anexo não encontrado.');
     res.attachment(row.name).type(row.mime).set('X-Content-Type-Options','nosniff').send(row.content);
 }));
-router.post('/team/:id',isSuperAdmin,(req,res)=>controllers.adminController.update(req,res,true));
+router.post('/team/:id',isSuperAdmin,(req,res)=>controllers.adminController.updateAccess(req,res));
 export const createReport = endpoint(async (req: UserAuthRequest,res)=>res.status(201).json(await submitReport(req.user!.userId,req.body)));
 export const myNotifications = endpoint(async (req: UserAuthRequest,res)=>{
     const {rows}=await connection.query('SELECT id,message,created_at AS "createdAt" FROM moderation_notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 50',[req.user!.userId]);

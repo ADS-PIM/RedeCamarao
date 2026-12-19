@@ -46,7 +46,6 @@ function App() {
   const isMarketplace = ['/', '/marketplace', '/marketplace/'].includes(pathname)
   const isProducts = ['/produtos', '/produtos/'].includes(pathname)
   const requestedReturnTo = new URLSearchParams(window.location.search).get('returnTo')
-  const staffLogin = new URLSearchParams(window.location.search).get('acesso') === 'admin'
   const adminReturn = requestedReturnTo && /^\/admin(?:\/(?:ofertas|contas|denuncias|historico|perfil))?\/?$/.test(requestedReturnTo) ? requestedReturnTo : '/admin'
   const returnAfterAuth = requestedReturnTo && (offerIdFromPath(requestedReturnTo) || producerIdFromPath(requestedReturnTo)) ? requestedReturnTo : null
   const offerId = offerIdFromPath(pathname)
@@ -68,10 +67,10 @@ function App() {
   }
 
   useEffect(() => {
-    if (isLogin && session && !restoring && (!staffLogin || session.userType === 'ADMIN')) {
+    if (isLogin && session && !restoring) {
       navigate(returnAfterAuth ?? (session.userType === 'ADMIN' ? adminReturn : '/painel'), { replace: true })
     }
-  }, [isLogin, session, restoring, navigate, returnAfterAuth, staffLogin, adminReturn])
+  }, [isLogin, session, restoring, navigate, returnAfterAuth, adminReturn])
 
   async function handleLogout() {
     if (logoutPending.current) return
@@ -150,7 +149,7 @@ function App() {
             <section className="container account-status" role="alert">
               <h1>Acesso restrito</h1>
               <p>Esta área é exclusiva para contas administrativas.</p>
-              <a className="button button-primary" href={`/entrar?acesso=admin&returnTo=${encodeURIComponent(pathname)}`}>Entrar como equipe</a>
+              {session ? <a className="button button-primary" href="/painel">Voltar ao meu painel</a> : <a className="button button-primary" href={`/entrar?returnTo=${encodeURIComponent(pathname)}`}>Entrar</a>}
             </section>
           )}
         </main>
@@ -158,7 +157,7 @@ function App() {
         <Suspense fallback={<main id="main-content" className="container account-status" role="status">Carregando documento…</main>}>
           <LegalPage title={legalTitle} isPrivacy={isPrivacy} />
         </Suspense>
-      ) : isMarketplace ? <MarketplacePage profileState={accountIdentity.id === sessionUserId ? accountIdentity.state : undefined} /> : offerId ? <OfferPage key={offerId} offerId={offerId} session={session} auth={withSession} restoring={restoring} navigate={navigate} /> : isProducts ? <ProductsPage key={window.location.search} /> : producerId ? <ProducerProfilePage key={producerId} producerId={producerId} auth={withSession} session={session} restoring={restoring} /> : isProducers ? <ProducersPage /> : isLogin ? (session && !(staffLogin && session.userType !== 'ADMIN') ? null : <LoginPage restoring={restoring} onSessionChange={value => { setRestoreError(''); setSession(value) }} returnTo={returnAfterAuth ?? undefined} />) : isRegister ? (
+      ) : isMarketplace ? <MarketplacePage profileState={accountIdentity.id === sessionUserId ? accountIdentity.state : undefined} /> : offerId ? <OfferPage key={offerId} offerId={offerId} session={session} auth={withSession} restoring={restoring} navigate={navigate} /> : isProducts ? <ProductsPage key={window.location.search} /> : producerId ? <ProducerProfilePage key={producerId} producerId={producerId} auth={withSession} session={session} restoring={restoring} /> : isProducers ? <ProducersPage /> : isLogin ? (session ? null : <LoginPage restoring={restoring} onSessionChange={value => { setRestoreError(''); setSession(value) }} returnTo={returnAfterAuth ?? undefined} />) : isRegister ? (
         <RegisterPage restoring={restoring} onRegistered={finishRegistration} returnTo={returnAfterAuth ?? undefined} />
       ) : isAccount ? <AccountPage key={session?.userId ?? 'anonymous'} session={session} restoring={restoring} onSessionChange={setSession} onProfileLoad={updateAccountName} /> : (
         <main id="main-content" className="unavailable-page container">

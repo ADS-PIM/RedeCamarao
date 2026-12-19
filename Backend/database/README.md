@@ -1,4 +1,4 @@
-﻿# PostgreSQL no Aiven
+# PostgreSQL no Aiven
 
 A API usa `pg` e as migrations usam Sequelize com o dialeto `postgres`.
 Ambos carregam `Backend/.env` pela configuração compartilhada em
@@ -81,7 +81,24 @@ backup e intenção explícita de remover o schema.
 
 ## Primeiro acesso administrativo
 
-Em uma instalação nova com as migrations aplicadas, execute `npm.cmd run admin:bootstrap` no diretório `Backend`. Informe o nome, o e-mail e a senha no terminal. O comando cria o primeiro `SUPER_ADMIN` e registra a operação no histórico. A equipe pode entrar por `/entrar?acesso=admin` e cadastrar os demais membros em **Histórico de ações → Gerenciar equipe**.
+Em uma instalação nova com as migrations aplicadas, execute `npm.cmd run admin:bootstrap` no diretório `Backend`. Informe o nome, o e-mail e a senha no terminal. O comando cria o único administrador principal (`SUPER_ADMIN`) e registra a operação no histórico. O acesso da equipe fica em `/entrar`. Em **Histórico de ações → Gerenciar equipe**, o administrador pode cadastrar, ativar e desativar moderadores (`ADMIN`). Essas operações exigem justificativa. Cada membro edita o próprio perfil.
+
+### Atualização de uma equipe existente
+
+A migration `20261219120000-single-principal-admin.js` preserva o administrador ativo se ele for o único. Em um banco vazio, use o cadastro inicial após a migration. Se já houver vários administradores, a migration exige uma escolha explícita. Para identificar a conta correta, consulte os dados em ambiente autorizado.
+
+```sql
+SELECT id, name, email, "createdAt", active FROM administrators WHERE role = 'SUPER_ADMIN';
+```
+
+Defina `PRIMARY_ADMIN_ID` apenas durante a migração, com o ID de um administrador ativo. Os demais administradores passam a moderadores e mantêm o estado de acesso. A migration registra cada mudança no histórico e invalida as sessões de renovação das contas que mudaram de função. A API consulta a função atual a cada requisição autenticada.
+
+```powershell
+$env:PRIMARY_ADMIN_ID = 'ID da conta principal'
+try { npm.cmd run db:migrate } finally { Remove-Item Env:PRIMARY_ADMIN_ID }
+```
+
+A reversão remove as restrições de banco sem promover moderadores ou restaurar sessões.
 
 ## Dados do MySQL
 

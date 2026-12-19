@@ -8,9 +8,7 @@ export type AdminUpdateData = {
     name?: string;
     email?: string;
     password?: string;
-    role?: Admin['role'];
     active?: boolean;
-    profile_picture?: string | null;
 }
 
 export interface AdminDAOInterface {

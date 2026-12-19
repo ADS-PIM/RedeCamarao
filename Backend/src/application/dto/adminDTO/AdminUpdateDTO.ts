@@ -1,29 +1,19 @@
-import { IsNotEmpty, IsString, IsEmail, IsEnum, IsOptional, IsBoolean } from 'class-validator';
-import { AdminRole } from '../../../domain/model/admin';
+import { IsNotEmpty, IsString, IsEmail, IsOptional, Length, MaxLength } from 'class-validator';
 
 export class AdminUpdateDTO {
     @IsOptional()
     @IsNotEmpty()
     @IsString()
+    @MaxLength(255)
     name?: string;
 
     @IsOptional()
     @IsEmail()
+    @MaxLength(320)
     email?: string;
 
     @IsOptional()
     @IsString()
+    @Length(8, 72)
     password?: string;
-
-    @IsOptional()
-    @IsEnum(AdminRole)
-    role?: AdminRole;
-
-    @IsOptional()
-    @IsBoolean()
-    active?: boolean;
-
-    @IsOptional()
-    @IsString()
-    profile_picture?: string | null;
 }

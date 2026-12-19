@@ -37,14 +37,6 @@ export async function readSession(response: Response): Promise<UserSession> {
   }
 }
 
-export async function loginAdministrator(data: LoginData, baseUrl = apiBaseUrl): Promise<UserSession> {
-  const response = await request('admin', 'login', data, baseUrl)
-  if (response.ok) return readSession(response)
-  if (response.status === 429) throw new Error('Muitas tentativas. Aguarde alguns minutos.')
-  if (response.status === 401) throw new Error('E-mail ou senha incorretos.')
-  throw new Error('Não foi possível entrar na área administrativa.')
-}
-
 export async function loginRegisteredUser(data: LoginData, baseUrl = apiBaseUrl): Promise<UserSession> {
   const response = await request('users', 'login', data, baseUrl)
   if (!response.ok) throw new Error('Não foi possível iniciar sua sessão após o cadastro.')

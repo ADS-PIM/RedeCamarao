@@ -2,7 +2,7 @@ node_modules
 /uploads/
 /test/*
 !/test/refresh-rotation.test.cjs
-test/
+!/test/admin-permissions.test.cjs
 .env
 # Testes locais
 

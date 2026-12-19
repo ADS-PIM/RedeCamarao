@@ -44,7 +44,7 @@ export function AdminPage({pathname,auth,session,onProfileSaved}:{pathname:strin
       <nav id="admin-navigation" className="sidebar-links mod-nav" aria-label="Administração">{available.map(s=><a key={s.id} href={s.url} aria-current={section?.id===s.id?'page':undefined} onClick={()=>setMenuOpen(false)}><Icon name={s.icon}/>{s.title}</a>)}</nav>
     </div>
     <div className="mod-content">{success&&<p className="mod-success" role="status"><Icon name="check"/>{success}</p>}
-    {!section?<h1>Página não encontrada</h1>:section.id==='accounts'&&!superAdmin?<section className="mod-panel"><h1>Acesso restrito</h1><p>Somente administradores podem gerenciar contas.</p></section>:
+    {!section?<h1>Página não encontrada</h1>:section.id==='accounts'&&!superAdmin?<section className="mod-panel"><h1>Acesso restrito</h1><p>Somente o administrador principal pode gerenciar contas.</p></section>:
     section.id==='profile'?<AdminProfile userId={session.userId} auth={auth} onProfileSaved={onProfileSaved}/>:
     !summary.data?<LoadState error={summary.error} retry={reload}/>:
     section.id==='overview'?<AdminOverview {...props} summary={summary.data}/>:section.id==='reports'?<AdminReports {...props} summary={summary.data}/>:
@@ -52,6 +52,6 @@ export function AdminPage({pathname,auth,session,onProfileSaved}:{pathname:strin
     <LoadState error={options.error} retry={reload}/>}
     </div>
     {decision&&<ModerationDialog emailConfigured={Boolean(summary.data?.emailConfigured)} decision={decision} auth={auth} onClose={()=>setDecision(null)} onSaved={()=>{setDecision(null);setSuccess('Decisão registrada no histórico.');reload()}}/>}
-    {team&&<TeamDialog auth={auth} userId={session.userId} onClose={()=>setTeam(false)} reload={reload}/>}
+    {superAdmin&&team&&<TeamDialog auth={auth} userId={session.userId} onClose={()=>setTeam(false)} reload={reload}/>}
   </main>
 }

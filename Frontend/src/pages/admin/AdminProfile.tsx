@@ -74,7 +74,7 @@ function ProfileEditor({ initial, userId, auth, onProfileSaved }: ProfileProps &
 
   return <section className="mod-panel mod-profile" data-profile-content aria-label="Dados da conta">
     <div className="mod-profile-identity">
-      <div><h2>{profile.name}</h2><p>{superAdmin ? 'Administrador' : 'Moderador'}</p></div>
+      <div><h2>{profile.name}</h2><p>{superAdmin ? 'Administrador principal' : 'Moderador'}</p></div>
       {!draft && <button type="button" className="button button-secondary" onClick={() => {
         setDraft({ name: profile.name, email: profile.email })
         setSuccess('')
